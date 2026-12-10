@@ -1,0 +1,215 @@
+Business Network & Growth Platform
+Working product name: BIZNEX (provisional; subject to trademark, domain and app-store availability checks)
+Product type: Multi-tenant Business Networking & Growth SaaS
+Document version: 1.0
+Initial delivery: Responsive Web Application
+Future delivery: Flutter applications for Android and iOS
+Product vision: Help people and organizations discover trusted businesses, build useful relationships, exchange qualified referrals, manage opportunities and measure the business value created.
+
+1. Project Overview
+This project aims to build a premium, mobile-first business networking and growth platform for multiple organizations. It combines business discovery, member management, referrals, CRM, meetings, events, customer enquiries, communication and analytics.
+
+The first milestone is a responsive web application. The future Flutter mobile applications will connect to the same backend through versioned APIs.
+
+This is an independent product. It may use common business-networking concepts as inspiration, but it must have its own brand, user experience, information architecture and original implementation. It is not an official BNI product. Do not copy BNI trademarks, proprietary screens or protected content.
+2. Goals
+- Enable organizations to create and manage their own business networks.
+- Help members discover relevant businesses, experts, suppliers and partners.
+- Make referrals trackable from introduction through follow-up and outcome.
+- Provide CRM tools for leads, tasks, meetings and deals.
+- Give customers and consumers a simple way to discover businesses and send enquiries.
+- Provide organization-level dashboards and measurable reports.
+- Support a scalable SaaS model with plans, subscriptions and configurable features.
+3. Target Users
+- Platform Super Admin
+- Organization Owner / Admin
+- Chapter or Group Leader
+- Business Owner / Member
+- Employee / Team Member
+- Customer / Consumer
+- Business Partner
+- Visitor / Guest
+A user may belong to multiple organizations. Their role and permissions must be evaluated separately within each organization.
+4. Product Principles
+1. Mobile-first: Design for small screens and one-handed use.
+2. Simple: Clear navigation, short forms, contextual help and predictable workflows.
+3. Accessible: Readable typography, good contrast, keyboard support and screen-reader labels.
+4. Fast: Optimize images, page weight, search and API calls.
+5. Private by default: Do not expose private organization or customer data without authorization.
+6. Configurable: Organizations can configure categories, groups and workflows where practical.
+7. Measurable: Distinguish referrals, leads, deals and revenue; do not inflate metrics.
+8. Trustworthy: Provide verification, consent, reporting and blocking controls.
+5. Main Modules
+MVP modules
+- Authentication and onboarding
+- Organization creation and invitations
+- Member and business profiles
+- Member/business directory
+- Role-based access control
+- Referral creation and status tracking
+- Basic lead and CRM pipeline
+- Responsive dashboard
+- Basic notifications
+- Organization admin portal
+- Audit trail
+Later modules
+- Meetings and one-to-one scheduling
+- Events and visitor management
+- Customer enquiry and appointment portal
+- In-app chat and community
+- Advanced reports and analytics
+- AI business matching and assistant
+- Subscriptions and billing
+- Learning and resource center
+- Advanced workflow automation
+6. Differentiating Features
+- Cross-organization collaboration: Allow approved organizations to discover and collaborate while keeping private records isolated.
+- Referral-to-revenue tracking: Track introduction, contact, qualification, proposal, won/lost outcome and optional business value.
+- Customer-friendly discovery: Public business pages with services, location, contact preferences and enquiry actions.
+- Explainable matching: Suggest relevant connections based on declared needs, categories, geography and consent; explain why a match was suggested.
+- Follow-up intelligence: Remind users about overdue referrals and leads, with user-controlled notification frequency.
+- Configurable workflows: Allow organizations to define stages and fields.
+- Trust features: Verified business information, report/block controls, consent history and transparent sharing settings.
+7. Navigation / Screen Map
+Public and customer experience
+- Home
+- Explore Businesses
+- Business Details
+- Services
+- Send Enquiry
+- Request Appointment
+- Events
+- Sign In / Register
+- Help
+- Privacy
+Member experience
+- Dashboard
+- Network
+- Business Directory
+- Referrals
+- Leads
+- Meetings
+- Events
+- Messages and Notifications
+- Tasks
+- Reports
+- My Business Profile
+- Settings
+Organization Admin
+- Organization Overview
+- Members and Invitations
+- Branches
+- Groups
+- Roles and Permissions
+- Referral Settings
+- Workflow Settings
+- Events
+- Reports
+- Subscription
+- Audit Logs
+Platform Super Admin
+- Platform Dashboard
+- Organizations
+- Users
+- Plans and Billing
+- Support Queue
+- Configuration
+- Security Events
+- Audit Logs
+Navigation must be role-aware. Users should only see features available to their role and current organization.
+8. Key User Journeys
+Organization onboarding
+1. Owner registers and verifies email/phone.
+2. Owner creates an organization.
+3. Owner invites admins and members.
+4. Owner configures groups, categories, roles and referral workflow.
+5. Members complete profiles and set contact/data-sharing preferences.
+Referral journey
+1. Member creates a referral and selects a recipient.
+2. The system checks permissions and consent before sharing personal contact details.
+3. Recipient accepts or declines and updates progress.
+4. Referrer sees only permitted status updates, not private CRM notes.
+5. Outcome is recorded as converted, not converted or in progress.
+Customer enquiry journey
+1. Customer searches by service, category or location.
+2. Customer opens a business profile.
+3. Customer submits an enquiry or appointment request.
+4. Business receives a notification and assigns the enquiry.
+5. Customer receives status updates and can manage communication preferences.
+9. Recommended Technology Stack
+Layer	Technology	Responsibility
+Web frontend	HTML5, CSS3, Bootstrap 5, JavaScript, jQuery	Responsive web UI and admin portal
+Backend	Python, Django	Business logic, authentication, permissions
+API	Django REST Framework	Versioned APIs for web and mobile
+Mobile	Flutter / Dart	Android and iOS applications
+Database	PostgreSQL	Relational data and transactions
+Background jobs	Celery + Redis	Reminders, notifications, scheduled jobs
+File storage	S3-compatible object storage	Images and attachments
+Search	PostgreSQL search initially	Business and member discovery
+Deployment	Docker, cloud hosting, CI/CD	Repeatable deployment and scaling
+Mobile development clarification
+A responsive website is not simply converted into a Flutter native application. Build the web product and backend first, define stable APIs, then build Flutter apps that use those same APIs and business rules. A Progressive Web App (PWA) may be used as an interim installable web experience.
+10. Multi-Tenant Architecture & Security
+- Every organization-owned record must have a validated organization relationship.
+- Enforce authorization in the backend on every request.
+- Do not rely only on hiding UI elements.
+- A user can belong to multiple organizations with separate roles in each.
+- Keep platform-level administration separate from organization-level administration.
+- Use audit logs for sensitive actions, role changes and data exports.
+- Consider PostgreSQL row-level security as an additional safeguard.
+- Encrypt traffic in transit and protect sensitive data at rest.
+- Use secure sessions/tokens, rate limits, input validation and secure file upload checks.
+- Never commit secrets, private keys, production database dumps or real customer data to Git.
+11. Privacy & Public Trust
+- Collect only data required for a clear product purpose.
+- Obtain consent before sharing personal contact information or sending marketing communications.
+- Provide privacy notices and account controls.
+- Support correction and deletion request workflows.
+- Plan for applicable Indian data-protection, consumer-protection and payment requirements with qualified legal/security review.
+If this project is associated with a public representative or public institution, keep it service-oriented and non-partisan. Do not build voter profiling, political persuasion, campaign targeting or covert political messaging into the product. Any public-service feature must have clear ownership, eligibility, privacy and auditability.
+12. MVP Success Metrics
+- Time for a new organization to onboard.
+- Percentage of invited members who activate accounts.
+- Referral acceptance and follow-up completion rates.
+- Time from referral creation to first response.
+- Lead progression and verified conversion outcomes.
+- Customer enquiry response and completion rates.
+- User satisfaction and support issue volume.
+13. Delivery Roadmap
+1. Discovery: Stakeholder interviews, user personas, scope, process maps and acceptance criteria.
+2. Product design: Sitemap, user flows, wireframes, design system and responsive prototypes.
+3. Foundation: Repository, environments, Django, PostgreSQL, authentication, tenant model and permissions.
+4. MVP: Directory, profiles, referrals, CRM pipeline, dashboard, admin and notifications.
+5. Pilot: Usability tests, accessibility, performance, security review, backup/restore testing and fixes.
+6. Flutter apps: Android and iOS apps using versioned APIs.
+7. Scale: Subscriptions, advanced analytics, AI matching, integrations and operational monitoring.
+Timeline and budget must be estimated after scope, screen count, integrations, security needs and pilot requirements are confirmed.
+14. Suggested Repository Structure
+business-network-platform/
+├── README.md
+├── docs/
+│   ├── product-blueprint.md
+│   ├── requirements.md
+│   ├── user-flows.md
+│   ├── architecture.md
+│   ├── database-design.md
+│   ├── api-specification.md
+│   ├── security-and-privacy.md
+│   └── decisions/
+├── web/                 # Django templates / Bootstrap / jQuery
+├── backend/             # Django + Django REST Framework
+├── mobile/              # Flutter app (future phase)
+├── infrastructure/      # Docker, deployment and CI/CD
+├── scripts/
+└── .gitignore
+15. Immediate Next Steps
+- Confirm the product name and conduct trademark, domain and app-store checks.
+- Confirm the first pilot sector and 2–3 representative organizations.
+- Approve the first five user journeys: onboarding, member profile, referral, lead follow-up and customer enquiry.
+- Approve the MVP feature list and out-of-scope list.
+- Create the GitHub repository and store this README and the detailed blueprint in docs/.
+- Create wireframes for public customer pages, member dashboard and organization admin.
+- Set up Django, PostgreSQL, API versioning, automated tests and secure multi-tenant foundations.
+Status: Initial product vision and planning document.
+Working name: BIZNEX (not legally cleared).
+Version: 1.0
