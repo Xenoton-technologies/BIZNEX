@@ -1,0 +1,28 @@
+{% extends 'base.html' %}
+{% block title %}Create account | BIZNEX{% endblock %}
+{% block auth_content %}
+<main class="grid min-h-screen w-full place-items-center bg-[#f4f6f1] px-4 py-10">
+  <section class="w-full max-w-2xl">
+    <a href="/" class="mx-auto mb-8 flex w-fit items-center gap-3 text-biznex-950"><span class="grid h-11 w-11 place-items-center rounded-xl bg-gradient-to-br from-gold-500 to-biznex-600 text-xl font-black text-white shadow-card">B</span><span class="text-2xl font-black tracking-tight">BIZNEX</span></a>
+    <div class="tw-card p-7 sm:p-9">
+      <p class="text-xs font-bold uppercase tracking-[.18em] text-biznex-700">Join the network</p>
+      <h1 class="mt-3 text-4xl font-black tracking-tight text-biznex-950">Create your BIZNEX account</h1>
+      <p class="mt-2 text-sm leading-6 text-slate-600">Join business communities, build valuable connections, and grow your network.</p>
+      {% if form.non_field_errors %}<div class="mt-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{{ form.non_field_errors|striptags }}</div>{% endif %}
+      <form method="post" class="mt-7" id="registerForm">{% csrf_token %}
+        <div class="grid gap-5 sm:grid-cols-2">
+          <div><label class="tw-label" for="id_first_name">First name</label><input class="tw-input" id="id_first_name" name="first_name" value="{{ form.first_name.value|default:'' }}" autocomplete="given-name" required>{% if form.first_name.errors %}<p class="tw-error">{{ form.first_name.errors|striptags }}</p>{% endif %}</div>
+          <div><label class="tw-label" for="id_last_name">Last name</label><input class="tw-input" id="id_last_name" name="last_name" value="{{ form.last_name.value|default:'' }}" autocomplete="family-name" required>{% if form.last_name.errors %}<p class="tw-error">{{ form.last_name.errors|striptags }}</p>{% endif %}</div>
+          <div><label class="tw-label" for="id_username">Username</label><input class="tw-input" id="id_username" name="username" value="{{ form.username.value|default:'' }}" autocomplete="username" required><p class="mt-2 text-xs text-slate-500">Choose a unique username.</p>{% if form.username.errors %}<p class="tw-error">{{ form.username.errors|striptags }}</p>{% endif %}</div>
+          <div><label class="tw-label" for="id_email">Email address</label><input class="tw-input" id="id_email" name="email" type="email" value="{{ form.email.value|default:'' }}" autocomplete="email" required>{% if form.email.errors %}<p class="tw-error">{{ form.email.errors|striptags }}</p>{% endif %}</div>
+          <div><label class="tw-label" for="id_password">Password</label><input class="tw-input" id="id_password" name="password" type="password" autocomplete="new-password" required>{% if form.password.errors %}<p class="tw-error">{{ form.password.errors|striptags }}</p>{% endif %}</div>
+          <div><label class="tw-label" for="id_password_confirm">Confirm password</label><input class="tw-input" id="id_password_confirm" name="password_confirm" type="password" autocomplete="new-password" required>{% if form.password_confirm.errors %}<p class="tw-error">{{ form.password_confirm.errors|striptags }}</p>{% endif %}</div>
+        </div>
+        <button class="tw-btn-primary mt-7 w-full" type="submit" id="registerSubmit">Create account</button>
+      </form>
+      <p class="mt-7 text-center text-sm text-slate-600">Already a member? <a class="font-bold text-biznex-700" href="{% url 'login' %}">Sign in</a></p>
+    </div>
+  </section>
+</main>
+<script>document.getElementById('registerForm').addEventListener('submit',function(){const button=document.getElementById('registerSubmit');button.disabled=true;button.textContent='Creating account…';});</script>
+{% endblock %}

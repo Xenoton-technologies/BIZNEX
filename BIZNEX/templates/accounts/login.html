@@ -1,0 +1,47 @@
+{% extends 'base.html' %}
+{% block title %}Sign in | BIZNEX{% endblock %}
+{% block auth_content %}
+<main class="grid min-h-screen w-full place-items-center bg-[#f4f6f1] px-4 py-10">
+  <section class="w-full max-w-md">
+    <a href="/" class="mx-auto mb-8 flex w-fit items-center gap-3 text-biznex-950" aria-label="BIZNEX home"><span class="grid h-11 w-11 place-items-center rounded-xl bg-gradient-to-br from-gold-500 to-biznex-600 text-xl font-black text-white shadow-card">B</span><span class="text-2xl font-black tracking-tight">BIZNEX</span></a>
+    <div class="tw-card p-7 sm:p-9">
+      <p class="text-xs font-bold uppercase tracking-[.18em] text-biznex-700">Welcome back</p>
+      <h1 class="mt-3 text-4xl font-black tracking-tight text-biznex-950">Sign in</h1>
+      <p class="mt-2 text-sm leading-6 text-slate-600">Enter your details to continue to BIZNEX.</p>
+      {% if form.non_field_errors %}<div class="mt-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700" role="alert">{{ form.non_field_errors|striptags }}</div>{% endif %}
+      <form method="post" class="mt-7" id="loginForm">{% csrf_token %}<input type="hidden" name="next" value="{{ request.GET.next }}">
+        <div>
+          <label class="tw-label" for="id_username">Username</label>
+          <input class="tw-input" id="id_username" name="username" value="{{ form.username.value|default:'' }}" autocomplete="username" required>
+          {% if form.username.errors %}<p class="tw-error">{{ form.username.errors|striptags }}</p>{% endif %}
+        </div>
+        <div class="mt-5">
+          <label class="tw-label" for="id_password">Password</label>
+          <div class="relative"><input class="tw-input pr-16" id="id_password" name="password" type="password" autocomplete="current-password" required><button type="button" id="togglePassword" class="absolute inset-y-0 right-3 text-xs font-bold uppercase tracking-wider text-biznex-700" aria-controls="id_password" aria-label="Show password">Show</button></div>
+          {% if form.password.errors %}<p class="tw-error">{{ form.password.errors|striptags }}</p>{% endif %}
+        </div>
+        <div class="mt-5 flex items-center justify-between gap-4">
+          <label class="flex items-center gap-2 text-sm text-slate-600"><input class="h-4 w-4 rounded border-slate-300 text-biznex-700 focus:ring-biznex-600" type="checkbox" name="remember"> Remember me</label>
+          <a class="text-sm font-bold text-biznex-700 hover:text-biznex-600" href="{% url 'password_reset' %}">Forgot password?</a>
+        </div>
+        <button class="tw-btn-primary mt-7 w-full" type="submit" id="loginSubmit">Sign in</button>
+      </form>
+      <p class="mt-7 text-center text-sm text-slate-600">New to BIZNEX? <a class="font-bold text-biznex-700 hover:text-biznex-600" href="{% url 'register' %}">Create an account</a></p>
+    </div>
+  </section>
+</main>
+<script>
+document.getElementById('togglePassword').addEventListener('click',function(){
+  const field=document.getElementById('id_password');
+  const show=field.type==='password';
+  field.type=show?'text':'password';
+  this.textContent=show?'Hide':'Show';
+  this.setAttribute('aria-label',show?'Hide password':'Show password');
+});
+document.getElementById('loginForm').addEventListener('submit',function(){
+  const button=document.getElementById('loginSubmit');
+  button.disabled=true;
+  button.textContent='Signing in…';
+});
+</script>
+{% endblock %}

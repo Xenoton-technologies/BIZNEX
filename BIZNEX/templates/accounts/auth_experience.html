@@ -1,0 +1,75 @@
+{% extends 'base.html' %}
+{% block title %}BIZNEX Account{% endblock %}
+{% block auth_content %}
+<main class="auth-stage">
+  <div class="auth-ambient auth-ambient-one"></div>
+  <div class="auth-ambient auth-ambient-two"></div>
+  <section class="auth-experience {% if auth_mode == 'register' %}show-register{% endif %}" id="authExperience" aria-label="BIZNEX account access">
+    <aside class="auth-visual">
+      <a href="{% url 'login' %}" class="auth-brand" aria-label="BIZNEX sign in"><span>B</span><strong>BIZNEX</strong></a>
+      <div class="auth-orbit" aria-hidden="true"><span class="orbit-ring ring-one"></span><span class="orbit-ring ring-two"></span><span class="orbit-core"><i class="bi bi-stars"></i></span></div>
+      <div class="auth-visual-copy">
+        <span class="auth-kicker">Business networking</span>
+        <h2 id="authVisualTitle">{% if auth_mode == 'register' %}Grow with the right people.{% else %}Your network.<br>Your next opportunity.{% endif %}</h2>
+        <p id="authVisualText">Connect with trusted organizations, opportunities and members in one secure platform.</p>
+      </div>
+      <div class="auth-float-card auth-float-card-top"><i class="bi bi-arrow-left-right"></i><div><strong>Real referrals</strong><span>Track every opportunity</span></div></div>
+      <div class="auth-float-card auth-float-card-bottom"><i class="bi bi-calendar3"></i><div><strong>Smart meetings</strong><span>Plan without conflicts</span></div></div>
+    </aside>
+    <div class="auth-panels">
+      <div class="auth-panel auth-login-panel" id="loginPanel">
+        <p class="auth-kicker">Welcome back</p>
+        <h1>Sign in</h1>
+        <p class="auth-description">Enter your details to continue to BIZNEX.</p>
+        {% if login_form.non_field_errors %}<div class="auth-error-summary" role="alert">{{ login_form.non_field_errors|striptags }}</div>{% endif %}
+        <form method="post" action="{% url 'login' %}" class="auth-form" id="loginForm">
+          {% csrf_token %}
+          <input type="hidden" name="next" value="{{ request.GET.next|default:'' }}">
+          <div class="auth-field"><label for="id_username">Username</label><div class="auth-input-wrap"><i class="bi bi-person"></i><input id="id_username" name="username" value="{{ login_form.username.value|default:'' }}" autocomplete="username" required></div></div>
+          <div class="auth-field"><label for="id_password">Password</label><div class="auth-input-wrap"><i class="bi bi-lock"></i><input id="id_password" name="password" type="password" autocomplete="current-password" required><button type="button" class="password-toggle" data-password="id_password" aria-label="Show password">Show</button></div></div>
+          <div class="auth-options"><label><input type="checkbox" name="remember"> Remember me</label><a href="{% url 'password_reset' %}">Forgot password?</a></div>
+          <button class="auth-submit" type="submit">Sign in <i class="bi bi-arrow-right"></i></button>
+        </form>
+        <p class="auth-switch">New to BIZNEX? <button type="button" data-auth-switch="register">Create an account</button></p>
+      </div>
+      <div class="auth-panel auth-register-panel" id="registerPanel" aria-hidden="{% if auth_mode == 'register' %}false{% else %}true{% endif %}">
+        <p class="auth-kicker">Join the network</p>
+        <h1>Create your account</h1>
+        <p class="auth-description">Join business communities and build valuable connections.</p>
+        {% if registration_form.non_field_errors or form.non_field_errors %}<div class="auth-error-summary" role="alert">{% if registration_form %}{{ registration_form.non_field_errors|striptags }}{% else %}{{ form.non_field_errors|striptags }}{% endif %}</div>{% endif %}
+        <form method="post" action="{% url 'register' %}" class="auth-form auth-register-form">
+          {% csrf_token %}
+          <div class="auth-grid">
+            <div class="auth-field"><label for="reg_first_name">First name</label><input id="reg_first_name" name="first_name" value="{{ registration_form.first_name.value|default:'' }}" required></div>
+            <div class="auth-field"><label for="reg_last_name">Last name</label><input id="reg_last_name" name="last_name" value="{{ registration_form.last_name.value|default:'' }}" required></div>
+            <div class="auth-field"><label for="reg_username">Username</label><input id="reg_username" name="username" value="{{ registration_form.username.value|default:'' }}" required><small>Choose a unique username.</small>{% if registration_form.username.errors %}<p class="auth-field-error">{{ registration_form.username.errors|striptags }}</p>{% endif %}</div>
+            <div class="auth-field"><label for="reg_email">Email address</label><input id="reg_email" name="email" type="email" value="{{ registration_form.email.value|default:'' }}" required>{% if registration_form.email.errors %}<p class="auth-field-error">{{ registration_form.email.errors|striptags }}</p>{% endif %}</div>
+            <div class="auth-field"><label for="reg_password">Password</label><div class="auth-input-wrap"><input id="reg_password" name="password" type="password" autocomplete="new-password" required><button type="button" class="password-toggle" data-password="reg_password" aria-label="Show password">Show</button></div></div>
+            <div class="auth-field"><label for="reg_password_confirm">Confirm password</label><div class="auth-input-wrap"><input id="reg_password_confirm" name="password_confirm" type="password" autocomplete="new-password" required></div></div>
+          </div>
+          <button class="auth-submit" type="submit">Create account <i class="bi bi-arrow-right"></i></button>
+        </form>
+        <p class="auth-switch">Already a member? <button type="button" data-auth-switch="login">Sign in</button></p>
+      </div>
+    </div>
+  </section>
+</main>
+<script>
+(function(){
+  const experience=document.getElementById('authExperience');
+  function switchMode(mode){
+    experience.classList.toggle('show-register',mode==='register');
+    document.getElementById('loginPanel').setAttribute('aria-hidden',mode==='register');
+    document.getElementById('registerPanel').setAttribute('aria-hidden',mode==='login');
+    const title=document.getElementById('authVisualTitle');
+    const text=document.getElementById('authVisualText');
+    if(mode==='register'){title.textContent='Connect. Refer. Grow.';text.textContent='Create an account and join a trusted business networking community.';}
+    else{title.innerHTML='Your network.<br>Your next opportunity.';text.textContent='Connect with trusted organizations, opportunities and members in one secure platform.';}
+  }
+  document.querySelectorAll('[data-auth-switch]').forEach(button=>button.addEventListener('click',()=>switchMode(button.dataset.authSwitch)));
+  document.querySelectorAll('.password-toggle').forEach(button=>button.addEventListener('click',function(){
+    const field=document.getElementById(this.dataset.password);const show=field.type==='password';field.type=show?'text':'password';this.textContent=show?'Hide':'Show';
+  }));
+})();
+</script>
+{% endblock %}

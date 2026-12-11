@@ -1,0 +1,88 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}BIZNEX | Premium Business Networking{% endblock %}
+{% block auth_content %}
+<main class="landing-page min-h-screen w-full bg-[#f5f7f2] text-slate-900">
+  <header class="border-b border-slate-200/80 bg-white/90 backdrop-blur-xl">
+    <nav class="mx-auto flex max-w-7xl items-center justify-between px-5 py-4 lg:px-8" aria-label="Primary navigation">
+      <a href="/" class="flex items-center gap-3 font-black text-biznex-950" aria-label="BIZNEX home">
+        <span class="landing-brand-mark grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-gold-500 to-biznex-600 text-lg text-white shadow-card">B</span>
+        <span class="text-xl tracking-tight">BIZNEX</span>
+      </a>
+      <div class="hidden items-center gap-8 md:flex">
+        <a class="text-sm font-semibold text-slate-600 hover:text-biznex-700" href="#network">Network</a>
+        <a class="text-sm font-semibold text-slate-600 hover:text-biznex-700" href="#platform">Platform</a>
+        <a class="text-sm font-semibold text-slate-600 hover:text-biznex-700" href="#ai">AI Assistant</a>
+      </div>
+      <div class="flex items-center gap-2">
+        <a href="{% url 'login' %}" class="tw-btn-secondary hidden sm:inline-flex">Sign in</a>
+        <a href="{% url 'register' %}" class="tw-btn-primary">Create account</a>
+      </div>
+    </nav>
+  </header>
+  <section class="relative overflow-hidden">
+    <div class="absolute inset-0 bg-[radial-gradient(circle_at_80%_20%,rgba(214,179,95,.16),transparent_23%),radial-gradient(circle_at_12%_85%,rgba(27,144,102,.11),transparent_27%)]"></div>
+    <div class="relative mx-auto grid max-w-7xl items-center gap-12 px-5 py-16 lg:grid-cols-[1.05fr_.95fr] lg:px-8 lg:py-24">
+      <div>
+        <span class="inline-flex items-center gap-2 rounded-full border border-biznex-600/15 bg-white px-4 py-2 text-xs font-bold uppercase tracking-[.18em] text-biznex-700 shadow-sm">
+          <span class="h-2 w-2 rounded-full bg-gold-500"></span> Intelligent business networking
+        </span>
+        <h1 class="mt-7 max-w-3xl text-5xl font-black leading-[1.02] tracking-tight text-biznex-950 md:text-7xl">Build trusted connections that create growth.</h1>
+        <p class="mt-6 max-w-2xl text-lg leading-8 text-slate-600">Bring members, organizations, referrals, meetings and business opportunities into one premium networking platform.</p>
+        <div class="mt-9 flex flex-col gap-3 sm:flex-row">
+          <a href="{% url 'dashboard' %}" class="tw-btn-primary">Open Web App <i class="bi bi-arrow-right"></i></a>
+          <a href="{% url 'register' %}" class="tw-btn-secondary">Create account</a>
+        </div>
+        <div class="mt-5 flex flex-wrap gap-3">
+          <div class="inline-flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 text-slate-700" aria-label="Android app, coming soon">
+            <i class="bi bi-google-play text-xl text-biznex-700" aria-hidden="true"></i>
+            <span class="text-left"><span class="block text-xs text-slate-500">Android app</span><strong class="block text-sm">Coming soon</strong></span>
+          </div>
+          <div class="inline-flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 text-slate-700" aria-label="iOS app, coming soon">
+            <i class="bi bi-apple text-xl text-biznex-700" aria-hidden="true"></i>
+            <span class="text-left"><span class="block text-xs text-slate-500">iOS app</span><strong class="block text-sm">Coming soon</strong></span>
+          </div>
+        </div>
+        <div class="mt-10 flex flex-wrap gap-x-8 gap-y-3 text-sm font-semibold text-slate-600">
+          <span><i class="bi bi-check-circle-fill mr-2 text-biznex-600"></i>Secure organizations</span>
+          <span><i class="bi bi-check-circle-fill mr-2 text-biznex-600"></i>Real referrals</span>
+          <span><i class="bi bi-check-circle-fill mr-2 text-biznex-600"></i>Smart meetings</span>
+        </div>
+      </div>
+      <div class="relative mx-auto w-full max-w-xl">
+        <div class="absolute -inset-8 rounded-full bg-gold-500/10 blur-3xl"></div>
+        <div class="relative tw-card overflow-hidden p-4 shadow-premium">
+          <div class="flex items-center justify-between rounded-2xl bg-biznex-950 px-5 py-4 text-white">
+            <div><p class="text-xs font-bold uppercase tracking-[.16em] text-gold-500">Network overview</p><p class="mt-1 text-lg font-bold">Growth this month</p></div>
+            <span class="grid h-11 w-11 place-items-center rounded-xl bg-white/10"><i class="bi bi-bar-chart-line text-gold-500"></i></span>
+          </div>
+          <div class="grid grid-cols-3 gap-3 pt-4">
+            <div class="rounded-2xl bg-slate-50 p-4"><p class="text-base font-black text-biznex-700">Members</p><p class="mt-1 text-xs text-slate-500">Connected profiles</p></div>
+            <div class="rounded-2xl bg-slate-50 p-4"><p class="text-base font-black text-biznex-700">Referrals</p><p class="mt-1 text-xs text-slate-500">Tracked opportunities</p></div>
+            <div class="rounded-2xl bg-slate-50 p-4"><p class="text-base font-black text-biznex-700">Meetings</p><p class="mt-1 text-xs text-slate-500">Shared calendars</p></div>
+          </div>
+          <div class="mt-4 rounded-2xl border border-slate-100 p-5">
+            <div class="flex h-32 items-end gap-3" aria-label="Decorative network activity chart">
+              <div class="h-[38%] flex-1 rounded-t-lg bg-biznex-100"></div><div class="h-[58%] flex-1 rounded-t-lg bg-biznex-600/30"></div><div class="h-[48%] flex-1 rounded-t-lg bg-biznex-600/50"></div><div class="h-[78%] flex-1 rounded-t-lg bg-biznex-700/70"></div><div class="h-[68%] flex-1 rounded-t-lg bg-gold-500/70"></div><div class="h-[92%] flex-1 rounded-t-lg bg-biznex-700"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+  <section id="platform" class="bg-white py-20">
+    <div class="mx-auto max-w-7xl px-5 lg:px-8">
+      <div class="mx-auto max-w-2xl text-center"><p class="text-xs font-bold uppercase tracking-[.18em] text-biznex-700">One connected platform</p><h2 class="mt-3 text-4xl font-black tracking-tight text-biznex-950">Everything your network needs to move forward</h2></div>
+      <div id="network" class="mt-12 grid gap-5 md:grid-cols-2 lg:grid-cols-4">
+        <article class="tw-card p-6"><span class="grid h-12 w-12 place-items-center rounded-2xl bg-biznex-100 text-biznex-700"><i class="bi bi-buildings text-xl"></i></span><h3 class="mt-5 font-black text-biznex-950">Organizations</h3><p class="mt-2 text-sm leading-6 text-slate-600">Manage memberships, chapters and secure access.</p></article>
+        <article class="tw-card p-6"><span class="grid h-12 w-12 place-items-center rounded-2xl bg-gold-100 text-yellow-700"><i class="bi bi-arrow-left-right text-xl"></i></span><h3 class="mt-5 font-black text-biznex-950">Referrals</h3><p class="mt-2 text-sm leading-6 text-slate-600">Track opportunities from introduction to conversion.</p></article>
+        <article class="tw-card p-6"><span class="grid h-12 w-12 place-items-center rounded-2xl bg-biznex-100 text-biznex-700"><i class="bi bi-calendar3 text-xl"></i></span><h3 class="mt-5 font-black text-biznex-950">Meetings</h3><p class="mt-2 text-sm leading-6 text-slate-600">Coordinate calendars and keep every conversation moving.</p></article>
+        <article id="ai" class="tw-card p-6"><span class="grid h-12 w-12 place-items-center rounded-2xl bg-gold-100 text-yellow-700"><i class="bi bi-stars text-xl"></i></span><h3 class="mt-5 font-black text-biznex-950">AI Assistant</h3><p class="mt-2 text-sm leading-6 text-slate-600">Discover connections and prepare actions securely.</p></article>
+      </div>
+    </div>
+  </section>
+  <footer class="border-t border-slate-200 bg-[#f5f7f2]">
+    <div class="mx-auto flex max-w-7xl flex-col gap-4 px-5 py-8 text-sm text-slate-500 md:flex-row md:items-center md:justify-between lg:px-8"><span>© 2026 BIZNEX</span><div class="flex gap-5"><a href="{% url 'login' %}" class="hover:text-biznex-700">Sign in</a><a href="{% url 'register' %}" class="hover:text-biznex-700">Create account</a></div></div>
+  </footer>
+</main>
+{% endblock %}

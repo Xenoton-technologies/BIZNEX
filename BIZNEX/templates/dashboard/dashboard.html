@@ -1,0 +1,102 @@
+{% extends 'base.html' %}
+{% block title %}Dashboard | BIZNEX{% endblock %}
+{% block nav_dashboard %}active{% endblock %}
+{% block content %}
+<div class="page-heading dashboard-heading">
+  <div>
+    <span class="dashboard-eyebrow">Business network overview</span>
+    <h1>Hello, {{ user.first_name|default:user.username }}</h1>
+  </div>
+  <div class="dashboard-actions">
+    <a href="{% url 'ai_assistant' %}" class="btn btn-light"><i class="bi bi-stars me-1"></i>Ask BIZNEX AI</a>
+    <a href="{% url 'referral_create' %}" class="btn btn-primary"><i class="bi bi-plus-lg me-1"></i>Create referral</a>
+  </div>
+</div>
+
+<section aria-label="Organization overview" class="dashboard-stat-grid row g-3 mb-3">
+  <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon"><i class="bi bi-buildings"></i></div><h3><span data-stat="organizations">{{ org_count }}</span></h3><p>Organizations</p></div></div>
+  <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon"><i class="bi bi-building-check"></i></div><h3><span data-stat="active_organizations">{{ active_org_count }}</span></h3><p>Active organizations</p></div></div>
+  <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon"><i class="bi bi-people"></i></div><h3><span data-stat="members">{{ member_count }}</span></h3><p>Total members</p></div></div>
+  <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon"><i class="bi bi-person-check"></i></div><h3><span data-stat="active_members">{{ active_member_count }}</span></h3><p>Active members</p></div></div>
+</section>
+
+<section aria-label="Networking performance" class="row g-3 mb-3">
+  <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon"><i class="bi bi-arrow-left-right"></i></div><h3><span data-stat="referrals">{{ referral_count }}</span></h3><p>Referrals</p></div></div>
+  <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon"><i class="bi bi-graph-up-arrow"></i></div><h3><span data-stat="referral_conversion_rate" data-suffix="%">{{ referral_conversion_rate }}</span>%</h3><p>Referral conversion</p></div></div>
+  <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon"><i class="bi bi-hourglass-split"></i></div><h3><span data-stat="pending_referrals">{{ pending_referrals }}</span></h3><p>Pending referrals</p></div></div>
+  <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon"><i class="bi bi-calendar-check"></i></div><h3><span data-stat="upcoming_meetings">{{ meeting_count }}</span></h3><p>Upcoming meetings</p></div></div>
+</section>
+
+<section aria-label="Business activity" class="row g-3 mb-3">
+  <div class="col-sm-6 col-xl-4"><div class="stat-card"><h3><span data-stat="upcoming_events">{{ upcoming_event_count }}</span></h3><p>Upcoming events</p></div></div>
+  <div class="col-sm-6 col-xl-4"><div class="stat-card"><h3><span data-stat="visitors">{{ visitor_count }}</span></h3><p>Total visitors</p></div></div>
+  <div class="col-sm-6 col-xl-4"><div class="stat-card"><h3><span data-stat="leads">{{ lead_count }}</span></h3><p>CRM leads</p></div></div>
+</section>
+
+<div class="row g-3">
+  <div class="col-lg-7">
+    <section class="panel h-100" aria-labelledby="analyticsHeading">
+      <div class="panel-title" id="analyticsHeading">Business analytics</div>
+      <div class="analytics-conversion">
+        <div class="d-flex justify-content-between gap-2"><span>Referral conversion</span><strong>{{ successful_referrals }} of {{ referral_count }} · {{ referral_conversion_rate }}%</strong></div>
+        <div class="progress mt-2" role="progressbar" aria-label="Referral conversion rate" aria-valuenow="{{ referral_conversion_rate }}" aria-valuemin="0" aria-valuemax="100"><div class="progress-bar" style="width:{{ referral_conversion_rate }}%"></div></div>
+      </div>
+      <h3 class="analytics-subtitle">Monthly referrals</h3>
+      {% for month in monthly_referrals %}
+      <div class="analytics-month"><span>{{ month.label }}</span><div class="analytics-track"><span style="width:{{ month.width }}%"></span></div><strong>{{ month.total }}</strong></div>
+      {% empty %}
+      <p class="text-muted mb-0">Referral activity will appear here when records are available.</p>
+      {% endfor %}
+    </section>
+  </div>
+  <div class="col-lg-5">
+    <section class="panel h-100" aria-labelledby="activityHeading">
+      <div class="panel-title" id="activityHeading">Recent activity</div>
+      {% for activity in recent_activity %}
+      <div class="activity-row">
+        <span class="activity-dot" aria-hidden="true"><i class="bi bi-bell"></i></span>
+        <div class="min-w-0">
+          {% if activity.link %}<a href="{{ activity.link }}"><strong>{{ activity.title }}</strong></a>{% else %}<strong>{{ activity.title }}</strong>{% endif %}
+          <div class="small text-muted">{{ activity.message }}</div>
+          <time class="small text-muted" datetime="{{ activity.created_at|date:'c' }}">{{ activity.created_at|date:'M j, Y · H:i' }}</time>
+        </div>
+      </div>
+      {% empty %}
+      <p class="text-muted mb-0">No recent activity.</p>
+      {% endfor %}
+    </section>
+  </div>
+  <div class="col-lg-6">
+    <section class="panel h-100" aria-labelledby="meetingsHeading">
+      <div class="panel-title" id="meetingsHeading">Upcoming meetings</div>
+      {% for meeting in upcoming_meetings %}
+      <div class="d-flex justify-content-between gap-3 border-bottom py-2">
+        <div><strong>{{ meeting.title }}</strong><div class="small text-muted">{{ meeting.location|default:'Location TBD' }}</div></div>
+        <div class="small text-muted text-end">{{ meeting.date }} · {{ meeting.time|time:'H:i' }}</div>
+      </div>
+      {% empty %}
+      <p class="text-muted mb-0">No upcoming meetings. <a href="{% url 'meeting_create' %}">Schedule one</a>.</p>
+      {% endfor %}
+    </section>
+  </div>
+  <div class="col-lg-6">
+    <section class="panel h-100" aria-labelledby="eventsHeading">
+      <div class="panel-title" id="eventsHeading">Upcoming events</div>
+      {% for event in upcoming_events_list %}
+      <div class="d-flex justify-content-between gap-3 border-bottom py-2">
+        <div><strong>{{ event.title }}</strong><div class="small text-muted">{{ event.location|default:'Location TBD' }}</div></div>
+        <div class="small text-muted text-end">{{ event.date }} · {{ event.time|time:'H:i' }}</div>
+      </div>
+      {% empty %}
+      <p class="text-muted mb-0">No upcoming events in your organizations.</p>
+      {% endfor %}
+    </section>
+  </div>
+  <div class="col-12">
+    <section class="panel ai-recommendation-panel" aria-labelledby="aiRecommendationsHeading">
+      <div><div class="panel-title" id="aiRecommendationsHeading">AI business recommendations</div><p class="mb-0 text-muted">{{ ai_recommendation_status }}</p></div>
+      <a href="{% url 'ai_assistant' %}" class="btn btn-primary"><i class="bi bi-stars me-1"></i>Ask BIZNEX AI</a>
+    </section>
+  </div>
+</div>
+{% endblock %}

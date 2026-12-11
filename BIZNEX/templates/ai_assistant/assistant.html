@@ -1,0 +1,40 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}AI Assistant | BIZNEX{% endblock %}
+{% block content %}
+<div class="page-heading"><div><h1>BIZNEX AI Assistant</h1><p>Real-time help across your authorized business network</p></div><button class="btn btn-outline-secondary" id="newConversation" data-url="{% url 'ai_new_conversation' %}"><i class="bi bi-plus-lg me-1"></i>New conversation</button></div>
+<div class="ai-layout">
+  <aside class="ai-history panel">
+    <div class="d-flex justify-content-between align-items-center mb-3"><strong>Conversations</strong><button class="icon-btn" id="clearConversation" title="Clear conversation"><i class="bi bi-trash3"></i></button></div>
+    {% for item in conversations %}
+      <button class="ai-history-item {% if item.pk == conversation.pk %}active{% endif %}" data-id="{{ item.pk }}">{{ item.title|default:'New conversation' }}</button>
+    {% empty %}<p class="text-muted small">No previous conversations.</p>{% endfor %}
+  </aside>
+  <section class="ai-chat panel">
+    <div class="ai-chat-messages" id="chatMessages">
+      {% for message in chat_messages %}
+        <div class="ai-message {{ message.role }}">{{ message.content }}
+          {% if message.action_payload.members %}
+            <div class="ai-result-grid">
+            {% for member in message.action_payload.members|slice:':6' %}
+              <article class="ai-member-card"><strong>{{ member.name }}</strong><span>{{ member.business_name|default:'Business profile not provided' }}</span><small>{{ member.category|default:'Category not provided' }} · {{ member.organization }}</small>{% if member.availability %}<span class="availability {{ member.availability.status }}">{{ member.availability.label }}</span>{% endif %}<div class="ai-card-actions"><a href="{{ member.profile_url }}">View Profile</a><a href="{% url 'referral_create' %}?recipient={{ member.user_id }}&organization={{ member.organization_id }}">Create Referral</a></div></article>
+            {% endfor %}
+            </div>
+          {% endif %}
+          {% if message.action_payload.meetings %}
+            {% for meeting in message.action_payload.meetings|slice:':10' %}<div class="ai-data-row"><strong>{{ meeting.title }}</strong><span>{{ meeting.date }} · {{ meeting.time }}</span></div>{% endfor %}
+          {% endif %}
+        </div>
+      {% empty %}
+        <div class="ai-message assistant">Hello! I'm your BIZNEX AI Assistant. I can help you discover available members, find the right business connections, create referrals, and schedule meetings across your authorized organizations. How can I help you today?</div>
+      {% endfor %}
+    </div>
+    <div class="ai-suggestions">
+      <button>Find available members.</button><button>Find the right business connection.</button><button>Recommend organizations for my referral.</button><button>Create a new referral.</button><button>Schedule a meeting.</button><button>Show my upcoming meetings.</button><button>Show pending referrals.</button><button>Find members by business category.</button>
+    </div>
+    <div class="ai-chat-error" id="chatError" role="alert"></div>
+    <form class="ai-chat-form" id="chatForm" data-send-url="{% url 'ai_send_message' %}">{% csrf_token %}<input type="hidden" name="conversation_id" id="conversationId" value="{{ conversation.pk }}"><textarea id="chatInput" maxlength="2000" rows="2" placeholder="Ask about members, referrals, availability or meetings..." required></textarea><button class="btn btn-primary" type="submit"><i class="bi bi-send-fill me-1"></i>Send</button></form>
+  </section>
+</div>
+{% endblock %}
+{% block scripts %}<script src="{% static 'js/ai-assistant.js' %}"></script>{% endblock %}

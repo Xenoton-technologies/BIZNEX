@@ -1,0 +1,134 @@
+{% extends 'base.html' %}
+{% block title %}Profile | BIZNEX{% endblock %}
+{% block content %}
+<div class="profile-edit-page">
+  <div class="page-heading">
+    <div>
+      <span class="dashboard-eyebrow">Account settings</span>
+      <h1>My profile</h1>
+      <p>Update your personal details, privacy, and appearance.</p>
+    </div>
+  </div>
+  <form method="post" class="panel profile-edit-card" id="profileForm">
+    {% csrf_token %}
+    <section class="profile-edit-section" aria-labelledby="personalDetailsHeading">
+      <div class="profile-section-heading">
+        <span class="profile-section-icon"><i class="bi bi-person-vcard" aria-hidden="true"></i></span>
+        <div>
+          <h2 id="personalDetailsHeading">Personal details</h2>
+          <p>Manage how you are identified across BIZNEX.</p>
+        </div>
+      </div>
+      <div class="profile-fields-grid">
+        <div class="profile-field">
+          <label class="tw-label" for="first_name">First name <span class="text-red-600">*</span></label>
+          <input class="tw-input" id="first_name" name="first_name" value="{{ user.first_name }}" autocomplete="given-name" required>
+          {% if profile_errors.first_name %}<p class="tw-error">{{ profile_errors.first_name }}</p>{% endif %}
+        </div>
+        <div class="profile-field">
+          <label class="tw-label" for="last_name">Last name <span class="text-red-600">*</span></label>
+          <input class="tw-input" id="last_name" name="last_name" value="{{ user.last_name }}" autocomplete="family-name" required>
+          {% if profile_errors.last_name %}<p class="tw-error">{{ profile_errors.last_name }}</p>{% endif %}
+        </div>
+        <div class="profile-field">
+          <label class="tw-label" for="email">Email <span class="text-red-600">*</span></label>
+          <input class="tw-input" id="email" name="email" type="email" value="{{ user.email }}" autocomplete="email" required>
+          {% if profile_errors.email %}<p class="tw-error">{{ profile_errors.email }}</p>{% endif %}
+        </div>
+        <div class="profile-field">
+          <label class="tw-label" for="phone">Phone</label>
+          <input class="tw-input" id="phone" name="phone" type="tel" value="{{ profile.phone }}" autocomplete="tel">
+        </div>
+        <div class="profile-field">
+          <label class="tw-label" for="city">City</label>
+          <input class="tw-input" id="city" name="city" value="{{ profile.city }}" autocomplete="address-level2">
+        </div>
+        <div class="profile-field profile-field-wide">
+          <label class="tw-label" for="bio">Bio</label>
+          <textarea class="tw-input" id="bio" name="bio" rows="4">{{ profile.bio }}</textarea>
+        </div>
+      </div>
+    </section>
+
+    <section class="profile-edit-section" aria-labelledby="privacyHeading">
+      <div class="profile-section-heading">
+        <span class="profile-section-icon"><i class="bi bi-shield-lock" aria-hidden="true"></i></span>
+        <div>
+          <h2 id="privacyHeading">Contact privacy</h2>
+          <p>Choose whether network members can see your contact details.</p>
+        </div>
+      </div>
+      <label class="profile-share-toggle">
+        <input type="checkbox" name="share_contact" {% if profile.share_contact %}checked{% endif %}>
+        <span>
+          <strong>Share contact details with network members</strong>
+          <small>Your email and phone will be visible on your member profile.</small>
+        </span>
+      </label>
+    </section>
+
+    <section class="profile-edit-section" aria-labelledby="appearanceHeading">
+      <div class="profile-section-heading">
+        <span class="profile-section-icon"><i class="bi bi-palette" aria-hidden="true"></i></span>
+        <div>
+          <h2 id="appearanceHeading">Appearance</h2>
+          <p>Choose how BIZNEX looks for your account.</p>
+        </div>
+      </div>
+      <div class="profile-fields-grid">
+        <div class="profile-field">
+          <label class="tw-label" for="theme_mode">Theme</label>
+          <select class="tw-input" id="theme_mode" name="theme_mode">
+            <option value="light" {% if profile.theme_mode == 'light' %}selected{% endif %}>Light mode</option>
+            <option value="dark" {% if profile.theme_mode == 'dark' %}selected{% endif %}>Dark mode</option>
+            <option value="system" {% if profile.theme_mode == 'system' %}selected{% endif %}>Use device setting</option>
+          </select>
+          {% if profile_errors.theme_mode %}<p class="tw-error">{{ profile_errors.theme_mode }}</p>{% endif %}
+        </div>
+        <div class="profile-field">
+          <label class="tw-label" for="accent">Accent palette</label>
+          <select class="tw-input" id="accent" name="accent">
+            <option value="ocean" {% if profile.accent == 'ocean' %}selected{% endif %}>Ocean Blue</option>
+            <option value="indigo" {% if profile.accent == 'indigo' %}selected{% endif %}>Soft Indigo</option>
+            <option value="sky" {% if profile.accent == 'sky' %}selected{% endif %}>Sky Blue</option>
+            <option value="lavender" {% if profile.accent == 'lavender' %}selected{% endif %}>Lavender</option>
+            <option value="teal" {% if profile.accent == 'teal' %}selected{% endif %}>Teal</option>
+            <option value="rose" {% if profile.accent == 'rose' %}selected{% endif %}>Rose</option>
+          </select>
+          {% if profile_errors.accent %}<p class="tw-error">{{ profile_errors.accent }}</p>{% endif %}
+        </div>
+      </div>
+    </section>
+
+    <div class="profile-edit-actions">
+      <button class="tw-btn-primary" id="profileSubmit" type="submit"><i class="bi bi-check2" aria-hidden="true"></i> Save changes</button>
+      <a class="tw-btn-secondary" href="{% url 'dashboard' %}">Cancel</a>
+    </div>
+  </form>
+</div>
+<script>
+document.getElementById('profileForm').addEventListener('submit',function(event){
+  const required=['first_name','last_name','email'];
+  const missing=required.filter(id=>!document.getElementById(id).value.trim());
+  if(missing.length){
+    event.preventDefault();
+    const labels={first_name:'First name is required.',last_name:'Last name is required.',email:'Email address is required.'};
+    required.forEach(id=>{
+      const field=document.getElementById(id);
+      const old=field.parentElement.querySelector('.profile-field-error');
+      if(old) old.remove();
+      field.classList.remove('border-red-500');
+    });
+    missing.forEach(id=>{
+      const field=document.getElementById(id);
+      field.classList.add('border-red-500');
+      const error=document.createElement('p');
+      error.className='tw-error profile-field-error';
+      error.textContent=labels[id];
+      field.parentElement.appendChild(error);
+      if(id===missing[0]) field.focus();
+    });
+  }
+});
+</script>
+{% endblock %}

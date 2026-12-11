@@ -1,0 +1,97 @@
+{% extends 'base.html' %}
+{% block title %}Settings | BIZNEX{% endblock %}
+{% block content %}
+<div class="page-heading"><div><h1>Settings</h1><p>Personalize your BIZNEX experience</p></div></div>
+<div class="row g-3">
+  <div class="col-lg-7">
+    <section class="panel theme-settings" aria-labelledby="appearanceHeading">
+      <div class="panel-title" id="appearanceHeading">Appearance</div>
+      <form id="appearanceForm">{% csrf_token %}
+        <label class="tw-label" for="appearanceMode">Theme</label>
+        <select class="tw-input mb-4" id="appearanceMode" name="theme_mode">
+          <option value="light" {% if user.profile.theme_mode == 'light' %}selected{% endif %}>Light</option>
+          <option value="dark" {% if user.profile.theme_mode == 'dark' %}selected{% endif %}>Dark</option>
+          <option value="system" {% if user.profile.theme_mode == 'system' %}selected{% endif %}>Use device setting</option>
+        </select>
+        <fieldset class="accent-picker">
+          <legend class="tw-label">Accent palette</legend>
+          <div class="accent-options">
+            <button type="button" data-accent-option="ocean" aria-label="Ocean Blue" title="Ocean Blue"></button>
+            <button type="button" data-accent-option="indigo" aria-label="Soft Indigo" title="Soft Indigo"></button>
+            <button type="button" data-accent-option="sky" aria-label="Sky Blue" title="Sky Blue"></button>
+            <button type="button" data-accent-option="lavender" aria-label="Lavender" title="Lavender"></button>
+            <button type="button" data-accent-option="teal" aria-label="Teal" title="Teal"></button>
+            <button type="button" data-accent-option="rose" aria-label="Rose" title="Rose"></button>
+          </div>
+        </fieldset>
+        <div class="theme-preview" aria-live="polite">
+          <div><strong>Live preview</strong><span>Buttons and highlights use your selected accent.</span></div>
+          <button type="button" class="btn btn-primary">Preview action</button>
+        </div>
+        <button type="submit" class="btn btn-primary mt-3">Apply appearance</button>
+        <p id="appearanceStatus" class="small mt-2" role="status" aria-live="polite"></p>
+      </form>
+    </section>
+    <section class="panel mt-3"><div class="panel-title">Account</div><a class="btn btn-primary" href="{% url 'profile' %}">Edit profile</a></section>
+  </div>
+  <div class="col-lg-5"><div class="panel"><div class="panel-title">Organizations</div>{% for organization in organizations %}<div class="d-flex justify-content-between border-bottom py-2"><span>{{ organization.name }}</span><a href="{% url 'organization_detail' organization.pk %}">View</a></div>{% empty %}<p class="text-muted">No organizations available.</p>{% endfor %}</div></div>
+</div>
+<script>
+(function(){
+  const root=document.documentElement;
+  const form=document.getElementById('appearanceForm');
+  const status=document.getElementById('appearanceStatus');
+  const accents=['ocean','indigo','sky','lavender','teal','rose'];
+  let initial={theme_mode:root.dataset.theme||'light',accent:root.dataset.accent||'ocean'};
+  let selectedAccent=initial.accent;
+  function chooseAccent(accent){
+    if(!accents.includes(accent))return;
+    selectedAccent=accent;
+    root.dataset.accent=accent;
+    document.querySelectorAll('[data-accent-option]').forEach(button=>{
+      const selected=button.dataset.accentOption===accent;
+      button.setAttribute('aria-pressed',String(selected));
+    });
+  }
+  document.querySelectorAll('[data-accent-option]').forEach(button=>{
+    button.addEventListener('click',()=>chooseAccent(button.dataset.accentOption));
+  });
+  function applyMode(mode){
+    root.dataset.theme=mode;
+    root.classList.toggle('theme-dark',mode==='dark'||(mode==='system'&&window.matchMedia('(prefers-color-scheme: dark)').matches));
+    const icon=document.querySelector('#themeToggle i');
+    const toggle=document.getElementById('themeToggle');
+    if(icon)icon.className=root.classList.contains('theme-dark')?'bi bi-sun':'bi bi-moon';
+    if(toggle)toggle.setAttribute('aria-label',root.classList.contains('theme-dark')?'Switch to light theme':'Switch to dark theme');
+  }
+  form.elements.theme_mode.addEventListener('change',()=>applyMode(form.elements.theme_mode.value));
+  chooseAccent(selectedAccent);
+  form.addEventListener('submit',async event=>{
+    event.preventDefault();
+    const mode=form.elements.theme_mode.value;
+    if(!['light','dark','system'].includes(mode)){status.textContent='Choose a supported theme.';return;}
+    const token=form.querySelector('input[name=csrfmiddlewaretoken]').value;
+    root.dataset.theme=mode;
+    if(mode==='system'&&window.matchMedia)root.classList.toggle('theme-dark',window.matchMedia('(prefers-color-scheme: dark)').matches);
+    else root.classList.toggle('theme-dark',mode==='dark');
+    applyMode(mode);
+    status.textContent='Saving…';
+    try{
+      const body=new URLSearchParams({theme_mode:mode,accent:selectedAccent});
+      const response=await fetch('/auth/theme-preference/',{method:'POST',headers:{'X-CSRFToken':token,'Content-Type':'application/x-www-form-urlencoded'},body:body.toString(),credentials:'same-origin'});
+      const result=await response.json();
+      if(!response.ok)throw new Error(result.error||'Unable to save appearance.');
+      document.cookie='biznex_accent='+result.accent+'; max-age=31536000; path=/; SameSite=Lax'+(window.location.protocol==='https:'?'; Secure':'');
+      initial={theme_mode:mode,accent:selectedAccent};
+      status.textContent='Appearance saved to your account.';
+    }catch(error){
+      applyMode(initial.theme_mode);
+      root.dataset.accent=initial.accent;
+      form.elements.theme_mode.value=initial.theme_mode;
+      chooseAccent(initial.accent);
+      status.textContent=error.message;
+    }
+  });
+})();
+</script>
+{% endblock %}
