@@ -1,0 +1,5 @@
+{% extends 'base.html' %}
+{% block title %}Registration Confirmed | BIZNEX{% endblock %}
+{% block auth_content %}
+<main class="public-registration-page"><section class="public-registration-card text-center"><div class="public-registration-brand justify-content-center"><span>B</span><strong>BIZNEX</strong></div><span class="network-feature-icon mx-auto"><i class="bi bi-check2-circle"></i></span><h1>You're registered!</h1><p>Your visitor registration for <strong>{{ event.title }}</strong> has been received. The chapter team will be in touch if they need anything else.</p><p class="public-registration-meta">{{ event.date|date:'l, M j, Y' }}{% if event.location %}<br>{{ event.location }}{% endif %}</p><a class="btn btn-primary" href="{% url 'landing' %}">Back to BIZNEX</a></section></main>
+{% endblock %}

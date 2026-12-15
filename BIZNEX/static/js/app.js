@@ -6,6 +6,60 @@ $(function(){
     $('#sidebar').toggleClass('collapsed');
   });
 
+  var popupTriggers=Array.prototype.slice.call(document.querySelectorAll('.sidebar-popup-trigger'));
+  var sidebarPopups=Array.prototype.slice.call(document.querySelectorAll('.sidebar-popup'));
+  function closeSidebarPopups(restoreFocus){
+    sidebarPopups.forEach(function(popup){
+      popup.classList.remove('show');
+      popup.setAttribute('aria-hidden','true');
+      popup.style.left='';
+      popup.style.top='';
+    });
+    popupTriggers.forEach(function(trigger){
+      var wasExpanded=trigger.getAttribute('aria-expanded')==='true';
+      trigger.setAttribute('aria-expanded','false');
+      trigger.classList.remove('active');
+      if(restoreFocus && wasExpanded)trigger.focus();
+    });
+  }
+  popupTriggers.forEach(function(trigger){
+    trigger.addEventListener('click',function(event){
+      event.stopPropagation();
+      var popup=document.getElementById(trigger.dataset.popup);
+      var shouldOpen=!popup.classList.contains('show');
+      closeSidebarPopups(false);
+      if(!shouldOpen)return;
+      popup.classList.add('show');
+      popup.setAttribute('aria-hidden','false');
+      trigger.setAttribute('aria-expanded','true');
+      trigger.classList.add('active');
+      var sidebar=document.getElementById('sidebar');
+      var triggerRect=trigger.getBoundingClientRect();
+      var sidebarRect=sidebar.getBoundingClientRect();
+      var popupRect=popup.getBoundingClientRect();
+      var maxLeft=window.innerWidth-popupRect.width-12;
+      var left=Math.min(sidebarRect.right+8,maxLeft);
+      var maxTop=window.innerHeight-popupRect.height-12;
+      var top=Math.min(Math.max(12,triggerRect.top),Math.max(12,maxTop));
+      popup.style.left=Math.max(12,left)+'px';
+      popup.style.top=top+'px';
+      var firstLink=popup.querySelector('a');
+      if(firstLink)firstLink.focus();
+    });
+  });
+  document.addEventListener('click',function(event){
+    if(!event.target.closest('.sidebar-popup')&&!event.target.closest('.sidebar-popup-trigger'))closeSidebarPopups(false);
+  });
+  sidebarPopups.forEach(function(popup){
+    popup.addEventListener('click',function(event){
+      if(event.target.closest('a'))closeSidebarPopups(false);
+    });
+  });
+  document.addEventListener('keydown',function(event){
+    if(event.key==='Escape')closeSidebarPopups(true);
+  });
+  window.addEventListener('resize',function(){closeSidebarPopups(false);});
+
   function updateThemeIcon(){
     var dark=document.documentElement.classList.contains('theme-dark');
     $('#themeToggle i').attr('class',dark?'bi bi-sun':'bi bi-moon');

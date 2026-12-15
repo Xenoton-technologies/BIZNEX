@@ -3,6 +3,7 @@ from django.db import models
 # Create your models here.
 from django.db import models
 from django.contrib.auth.models import User
+from django.core.validators import MinValueValidator
 
 
 class BusinessCategory(models.Model):
@@ -92,3 +93,169 @@ class AuditLog(models.Model):
     action = models.CharField(max_length=200)
     details = models.TextField(blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
+
+
+class NetworkGroup(models.Model):
+    GROUP_TYPE_CHOICES = [
+        ('industry', 'Industry'),
+        ('referrals', 'Referrals'),
+        ('social', 'Social'),
+        ('learning', 'Learning'),
+        ('other', 'Other'),
+    ]
+    organization = models.ForeignKey(Organization, on_delete=models.CASCADE, related_name='network_groups')
+    name = models.CharField(max_length=120)
+    group_type = models.CharField(max_length=20, choices=GROUP_TYPE_CHOICES, default='other')
+    description = models.TextField(blank=True)
+    image = models.ImageField(upload_to='network-groups/%Y/%m/', blank=True)
+    members = models.ManyToManyField(User, related_name='network_groups', blank=True)
+    created_by = models.ForeignKey(User, on_delete=models.PROTECT, related_name='created_network_groups')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['name']
+        constraints = [models.UniqueConstraint(fields=('organization', 'name'), name='unique_network_group_name')]
+
+    def __str__(self):
+        return f'{self.name} — {self.organization.name}'
+
+
+class MemberConnection(models.Model):
+    STATUS_CHOICES = [('pending', 'Pending'), ('accepted', 'Connected'), ('declined', 'Declined')]
+    organization = models.ForeignKey(Organization, on_delete=models.CASCADE, related_name='member_connections')
+    requester = models.ForeignKey(User, on_delete=models.CASCADE, related_name='sent_connection_requests')
+    recipient = models.ForeignKey(User, on_delete=models.CASCADE, related_name='received_connection_requests')
+    status = models.CharField(max_length=12, choices=STATUS_CHOICES, default='pending')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        constraints = [models.UniqueConstraint(fields=('organization', 'requester', 'recipient'), name='unique_member_connection_request')]
+
+    def __str__(self):
+        return f'{self.requester} → {self.recipient} ({self.get_status_display()})'
+
+
+class MemberTestimonial(models.Model):
+    organization = models.ForeignKey(Organization, on_delete=models.CASCADE, related_name='testimonials')
+    member = models.ForeignKey('members.MemberProfile', on_delete=models.CASCADE, related_name='testimonials')
+    author = models.ForeignKey(User, on_delete=models.CASCADE, related_name='written_testimonials')
+    content = models.TextField(max_length=1200)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f'Testimonial for {self.member}'
+
+
+class GalleryPhoto(models.Model):
+    organization = models.ForeignKey(Organization, on_delete=models.CASCADE, related_name='gallery_photos')
+    uploaded_by = models.ForeignKey(User, on_delete=models.CASCADE, related_name='gallery_photos')
+    image = models.ImageField(upload_to='network-gallery/%Y/%m/')
+    caption = models.CharField(max_length=180, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return self.caption or f'Gallery photo {self.pk}'
+
+
+class ChapterGoal(models.Model):
+    STATUS_CHOICES = [('active', 'Active'), ('completed', 'Completed'), ('paused', 'Paused')]
+    organization = models.ForeignKey(Organization, on_delete=models.CASCADE, related_name='chapter_goals')
+    title = models.CharField(max_length=160)
+    description = models.TextField(blank=True)
+    metric = models.CharField(max_length=60, default='referrals')
+    target_value = models.PositiveIntegerField(validators=[MinValueValidator(1)])
+    current_value = models.PositiveIntegerField(default=0)
+    start_date = models.DateField()
+    end_date = models.DateField()
+    status = models.CharField(max_length=12, choices=STATUS_CHOICES, default='active')
+    owner = models.ForeignKey(User, on_delete=models.PROTECT, related_name='owned_chapter_goals')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['end_date', 'title']
+        indexes = [models.Index(fields=['organization', 'status', 'end_date'])]
+
+    @property
+    def progress_percent(self):
+        if not self.target_value:
+            return 0
+        return min(100, round(self.current_value * 100 / self.target_value))
+
+    def __str__(self):
+        return f'{self.title} — {self.organization.name}'
+
+
+class ChapterNews(models.Model):
+    organization = models.ForeignKey(Organization, on_delete=models.CASCADE, related_name='chapter_news')
+    title = models.CharField(max_length=180)
+    body = models.TextField(max_length=5000)
+    author = models.ForeignKey(User, on_delete=models.PROTECT, related_name='chapter_news_posts')
+    is_published = models.BooleanField(default=True)
+    published_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-published_at']
+        indexes = [models.Index(fields=['organization', 'is_published', 'published_at'])]
+
+    def __str__(self):
+        return self.title
+
+
+class ChapterEmailCampaign(models.Model):
+    STATUS_CHOICES = [('draft', 'Draft'), ('sent', 'Sent'), ('failed', 'Failed')]
+    organization = models.ForeignKey(Organization, on_delete=models.CASCADE, related_name='email_campaigns')
+    subject = models.CharField(max_length=200)
+    body = models.TextField(max_length=10000)
+    recipient_count = models.PositiveIntegerField(default=0)
+    status = models.CharField(max_length=12, choices=STATUS_CHOICES, default='draft')
+    created_by = models.ForeignKey(User, on_delete=models.PROTECT, related_name='chapter_email_campaigns')
+    created_at = models.DateTimeField(auto_now_add=True)
+    sent_at = models.DateTimeField(blank=True, null=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f'{self.subject} — {self.organization.name}'
+
+
+class ChapterDocument(models.Model):
+    organization = models.ForeignKey(Organization, on_delete=models.CASCADE, related_name='chapter_documents')
+    title = models.CharField(max_length=180)
+    description = models.CharField(max_length=500, blank=True)
+    file = models.FileField(upload_to='chapter-documents/%Y/%m/')
+    uploaded_by = models.ForeignKey(User, on_delete=models.PROTECT, related_name='chapter_documents')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return self.title
+
+
+class ChapterMessage(models.Model):
+    organization = models.ForeignKey(Organization, on_delete=models.CASCADE, related_name='chapter_messages')
+    sender = models.ForeignKey(User, on_delete=models.PROTECT, related_name='sent_chapter_messages')
+    recipient = models.ForeignKey(User, on_delete=models.PROTECT, related_name='received_chapter_messages')
+    subject = models.CharField(max_length=180)
+    body = models.TextField(max_length=5000)
+    created_at = models.DateTimeField(auto_now_add=True)
+    read_at = models.DateTimeField(blank=True, null=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        indexes = [models.Index(fields=['recipient', 'read_at', 'created_at'])]
+
+    def __str__(self):
+        return self.subject

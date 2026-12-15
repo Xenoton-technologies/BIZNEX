@@ -15,12 +15,20 @@ Including another URLconf
     2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
 """
 from django.contrib import admin
-from django.urls import include, path
+from django.urls import include, path, re_path
 from django.conf import settings
 from django.conf.urls.static import static
+from apps.organizations.network_views import (
+    chapter_document_by_path,
+    gallery_image_by_path,
+    group_image_by_path,
+)
 
 urlpatterns = [
     path('admin/', admin.site.urls),
+    re_path(r'^media/network-gallery/(?P<image_path>.+)$', gallery_image_by_path),
+    re_path(r'^media/network-groups/(?P<image_path>.+)$', group_image_by_path),
+    re_path(r'^media/chapter-documents/(?P<file_path>.+)$', chapter_document_by_path),
     path('', include('apps.dashboard.urls')),
     path('auth/', include('apps.accounts.urls')),
     path('api/v1/', include('apps.api.urls')),

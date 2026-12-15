@@ -1,3 +1,5 @@
+import uuid
+
 from django.db import models
 
 # Create your models here.
@@ -14,11 +16,17 @@ class Event(models.Model):
     time = models.TimeField()
     location = models.CharField(max_length=255, blank=True)
     is_public = models.BooleanField(default=False)
+    registration_token = models.UUIDField(default=None, unique=True, editable=False, null=True, blank=True)
     created_by = models.ForeignKey(User, on_delete=models.PROTECT)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         ordering = ['date', 'time']
+
+    def save(self, *args, **kwargs):
+        if self.registration_token is None:
+            self.registration_token = uuid.uuid4()
+        super().save(*args, **kwargs)
 
 
 class Visitor(models.Model):

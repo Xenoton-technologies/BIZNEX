@@ -2,16 +2,20 @@
 {% block title %}Dashboard | BIZNEX{% endblock %}
 {% block nav_dashboard %}active{% endblock %}
 {% block content %}
-<div class="page-heading dashboard-heading">
+<section class="network-welcome" aria-labelledby="dashboardWelcome">
   <div>
-    <span class="dashboard-eyebrow">Business network overview</span>
-    <h1>Hello, {{ user.first_name|default:user.username }}</h1>
+    <span class="dashboard-eyebrow"><i class="bi bi-globe2 me-1"></i> Your business network</span>
+    <h1 id="dashboardWelcome">Hello, {{ user.first_name|default:user.username }}</h1>
+    <p>Build stronger connections, share opportunities and keep your network moving.</p>
   </div>
-  <div class="dashboard-actions">
-    <a href="{% url 'ai_assistant' %}" class="btn btn-light"><i class="bi bi-stars me-1"></i>Ask BIZNEX AI</a>
-    <a href="{% url 'referral_create' %}" class="btn btn-primary"><i class="bi bi-plus-lg me-1"></i>Create referral</a>
+  <div class="network-welcome-actions">
+    <a href="{% url 'member_list' %}" class="btn btn-light"><i class="bi bi-people me-1"></i>Meet members</a>
+    <a href="{% url 'meeting_create' %}" class="btn btn-light"><i class="bi bi-calendar-plus me-1"></i>Schedule meeting</a>
+    <a href="{% url 'referral_create' %}" class="btn btn-primary"><i class="bi bi-plus-lg me-1"></i>Give a referral</a>
   </div>
-</div>
+</section>
+
+<div class="network-section-heading"><div><span class="dashboard-eyebrow">Chapter activity</span><h2>Network at a glance</h2></div><a href="{% url 'reports' %}" class="network-text-link">View reports <i class="bi bi-arrow-right"></i></a></div>
 
 <section aria-label="Organization overview" class="dashboard-stat-grid row g-3 mb-3">
   <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon"><i class="bi bi-buildings"></i></div><h3><span data-stat="organizations">{{ org_count }}</span></h3><p>Organizations</p></div></div>
@@ -63,6 +67,20 @@
       </div>
       {% empty %}
       <p class="text-muted mb-0">No recent activity.</p>
+      {% endfor %}
+    </section>
+  </div>
+  <div class="col-lg-7">
+    <section class="panel h-100" aria-labelledby="referralsHeading">
+      <div class="panel-heading-row"><div class="panel-title" id="referralsHeading">Recent referrals</div><a href="{% url 'referral_list' %}" class="network-text-link">View all <i class="bi bi-arrow-right"></i></a></div>
+      {% for referral in recent_referrals %}
+      <a class="referral-activity-row" href="{% url 'referral_detail' referral.pk %}">
+        <span class="referral-activity-icon"><i class="bi bi-arrow-left-right"></i></span>
+        <span class="referral-activity-copy"><strong>{{ referral.title }}</strong><small>{{ referral.sender.get_full_name|default:referral.sender.username }} <i class="bi bi-arrow-right-short"></i> {{ referral.recipient.get_full_name|default:referral.recipient.username }}</small></span>
+        <span class="referral-status status-{{ referral.status }}">{{ referral.get_status_display }}</span>
+      </a>
+      {% empty %}
+      <div class="network-empty-state"><i class="bi bi-arrow-left-right"></i><p>No referrals yet. Share your first opportunity with your network.</p><a href="{% url 'referral_create' %}" class="btn btn-sm btn-primary">Create referral</a></div>
       {% endfor %}
     </section>
   </div>

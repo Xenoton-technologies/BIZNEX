@@ -129,13 +129,21 @@ def visitors(request):
     visitors = Visitor.objects.filter(event__organization__in=organizations).select_related(
         'event', 'event__organization', 'business_category'
     ).order_by('-created_at')
+    organization_id = request.GET.get('organization', '').strip()
+    selected_organization = organizations.filter(pk=organization_id).first() if organization_id else None
+    if organization_id:
+        visitors = visitors.filter(event__organization=selected_organization) if selected_organization else visitors.none()
     query = request.GET.get('q','').strip()
     status = request.GET.get('status','').strip()
     if query:
         visitors = visitors.filter(Q(name__icontains=query) | Q(email__icontains=query) | Q(phone__icontains=query))
     if status:
         visitors = visitors.filter(follow_up_status=status)
-    return render(request, 'dashboard/visitors.html', {'visitors': visitors})
+    return render(request, 'dashboard/visitors.html', {
+        'visitors': visitors,
+        'organizations': organizations,
+        'selected_organization': selected_organization,
+    })
 
 
 @login_required

@@ -1,6 +1,16 @@
+from datetime import timedelta
+
+from django.contrib.auth.models import User
+from django.core.cache import cache
 from django.test import SimpleTestCase
+from django.test import TestCase
+from django.urls import reverse
+from django.utils import timezone
 
 from apps.events.views import EventForm
+from apps.events.models import Event, Visitor
+from apps.notifications.models import Notification
+from apps.organizations.models import Organization
 
 
 class EventFormPickerTests(SimpleTestCase):
@@ -9,3 +19,78 @@ class EventFormPickerTests(SimpleTestCase):
 
         self.assertEqual(form.fields['date'].widget.input_type, 'date')
         self.assertEqual(form.fields['time'].widget.input_type, 'time')
+
+
+class PublicVisitorRegistrationTests(TestCase):
+    def setUp(self):
+        cache.clear()
+        self.owner = User.objects.create_user('event-owner', password='TestPass123!')
+        self.organization = Organization.objects.create(
+            name='Public Event Chapter',
+            slug='public-event-chapter',
+            created_by=self.owner,
+        )
+        self.public_event = Event.objects.create(
+            organization=self.organization,
+            title='Open Networking Night',
+            date=timezone.localdate() + timedelta(days=3),
+            time='18:00',
+            location='Chapter Hall',
+            is_public=True,
+            created_by=self.owner,
+        )
+        self.private_event = Event.objects.create(
+            organization=self.organization,
+            title='Members Only',
+            date=timezone.localdate() + timedelta(days=4),
+            time='18:00',
+            is_public=False,
+            created_by=self.owner,
+        )
+
+    def test_public_token_portal_registers_minimal_visitor_data(self):
+        portal_url = reverse('public_visitor_registration', args=[self.public_event.registration_token])
+        self.assertEqual(self.client.get(portal_url).status_code, 200)
+        self.assertEqual(self.client.get(reverse('public_visitor_registration', args=[self.private_event.registration_token])).status_code, 404)
+
+        response = self.client.post(portal_url, {
+            'name': 'Public Guest',
+            'email': 'guest@example.test',
+            'phone': '5551234',
+            'business_category': '',
+            'website': '',
+        })
+        self.assertEqual(response.status_code, 200)
+        visitor = Visitor.objects.get(event=self.public_event, email='guest@example.test')
+        self.assertFalse(visitor.attended)
+        self.assertEqual(visitor.follow_up_status, 'new')
+        self.assertContains(response, "You're registered!")
+        self.assertTrue(Notification.objects.filter(user=self.owner, title='Visitor Registered').exists())
+
+    def test_public_portal_honeypot_and_rate_limit_reject_abuse(self):
+        portal_url = reverse('public_visitor_registration', args=[self.public_event.registration_token])
+        trapped = self.client.post(portal_url, {
+            'name': 'Bot', 'email': 'bot@example.test', 'phone': '',
+            'business_category': '', 'website': 'spam',
+        })
+        self.assertEqual(trapped.status_code, 200)
+        self.assertFalse(Visitor.objects.filter(event=self.public_event).exists())
+
+        for index in range(10):
+            response = self.client.post(portal_url, {
+                'name': f'Guest {index}',
+                'email': f'guest-{index}@example.test',
+                'phone': '',
+                'business_category': '',
+                'website': '',
+            }, REMOTE_ADDR='192.0.2.88')
+            self.assertEqual(response.status_code, 200)
+        limited = self.client.post(portal_url, {
+            'name': 'Guest 11',
+            'email': 'guest-11@example.test',
+            'phone': '',
+            'business_category': '',
+            'website': '',
+        }, REMOTE_ADDR='192.0.2.88')
+        self.assertEqual(limited.status_code, 429)
+        self.assertEqual(Visitor.objects.filter(event=self.public_event).count(), 10)
