@@ -143,6 +143,43 @@
     return applyValidationResult($form, result);
   }
 
+  function validateResetConfirmForm($form) {
+    var V = Biznex.Validation;
+    var password1 = $form.find('[name="new_password1"]').val() || '';
+    var password2 = $form.find('[name="new_password2"]').val() || '';
+
+    var result = V.validateFields([
+      {
+        name: 'new_password1',
+        value: password1,
+        rules: [
+          { check: V.isRequired, message: 'Please enter a new password.' },
+          {
+            check: function (val) {
+              return V.minLength(val, 8);
+            },
+            message: 'Password must be at least 8 characters.',
+          },
+        ],
+      },
+      {
+        name: 'new_password2',
+        value: password2,
+        rules: [
+          { check: V.isRequired, message: 'Please confirm your new password.' },
+          {
+            check: function (val) {
+              return V.matches(val, password1);
+            },
+            message: 'Passwords do not match.',
+          },
+        ],
+      },
+    ]);
+
+    return applyValidationResult($form, result);
+  }
+
   function bindLiveClear($form) {
     $form.on('input change', 'input, select, textarea', function () {
       Biznex.FormUtils.clearFieldError(this);
@@ -153,6 +190,7 @@
     validateLoginForm: validateLoginForm,
     validateRegisterForm: validateRegisterForm,
     validateForgotPasswordForm: validateForgotPasswordForm,
+    validateResetConfirmForm: validateResetConfirmForm,
     bindLiveClear: bindLiveClear,
   };
 })(window, jQuery);

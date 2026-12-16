@@ -1,0 +1,15 @@
+{% comment %}
+Reusable Empty State Component
+Parameters: icon, title, message, action_url, action_label, action_icon
+{% endcomment %}
+<div class="network-empty-state">
+  <i class="bi {{ icon|default:'bi-inbox' }}" aria-hidden="true"></i>
+  {% if title %}<h3 class="mt-1 text-base font-extrabold">{{ title }}</h3>{% endif %}
+  <p>{{ message|default:'No records available yet.' }}</p>
+  {% if action_url and action_label %}
+    <a href="{{ action_url }}" class="tw-btn-primary mt-2 min-h-[40px] px-4 py-2 text-xs">
+      {% if action_icon %}<i class="bi {{ action_icon }}" aria-hidden="true"></i>{% endif %}
+      <span>{{ action_label }}</span>
+    </a>
+  {% endif %}
+</div>

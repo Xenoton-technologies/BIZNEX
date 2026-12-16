@@ -21,6 +21,25 @@ class Meeting(models.Model):
     meeting_type = models.CharField(max_length=50, default='business')
     reminder_minutes = models.PositiveIntegerField(default=15)
     timezone = models.CharField(max_length=100, default='UTC')
+    action_items = models.TextField(blank=True, default='')
 
     class Meta:
         ordering = ['date', 'time']
+
+
+class MeetingAttendance(models.Model):
+    STATUS_CHOICES = [
+        ('invited', 'Invited'),
+        ('attended', 'Attended'),
+        ('absent', 'Absent'),
+    ]
+    meeting = models.ForeignKey(Meeting, on_delete=models.CASCADE, related_name='attendance_records')
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='meeting_attendance')
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='invited')
+    checked_in_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        unique_together = ('meeting', 'user')
+
+    def __str__(self):
+        return f'{self.meeting_id} - {self.user} ({self.status})'

@@ -37,4 +37,15 @@ class Visitor(models.Model):
     business_category = models.ForeignKey(BusinessCategory, on_delete=models.SET_NULL, null=True, blank=True)
     attended = models.BooleanField(default=False)
     follow_up_status = models.CharField(max_length=20, choices=[('new','New'),('contacted','Contacted'),('qualified','Qualified'),('closed','Closed')], default='new')
+    invited_by = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True, related_name='invited_visitors',
+    )
+    confirmation_status = models.CharField(
+        max_length=20,
+        choices=[('invited', 'Invited'), ('confirmed', 'Confirmed'), ('declined', 'Declined')],
+        default='invited',
+    )
+    converted_lead = models.ForeignKey(
+        'crm.Lead', on_delete=models.SET_NULL, null=True, blank=True, related_name='source_visitors',
+    )
     created_at = models.DateTimeField(auto_now_add=True)

@@ -64,7 +64,15 @@
     const response = await fetch(newButton.dataset.url, {method:'POST', headers:{'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value}});
     const payload = await response.json();
     conversationId.value = payload.conversation_id;
-    messages.innerHTML = '<div class="ai-message assistant">Hello! I\'m your BIZNEX AI Assistant. How can I help you today?</div>';
+    messages.innerHTML = '<div class="ai-message assistant">Hello! I\'m your BMC AI Assistant. How can I help you today?</div>';
+  });
+  document.querySelectorAll('.ai-history-item[data-id]').forEach(function (button) {
+    button.addEventListener('click', function () {
+      const targetId = button.dataset.id;
+      if (targetId) {
+        window.location.assign('/ai-assistant/?conversation_id=' + encodeURIComponent(targetId));
+      }
+    });
   });
   const clearButton = document.getElementById('clearConversation');
   if (clearButton) clearButton.addEventListener('click', async function () {

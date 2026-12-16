@@ -8,6 +8,12 @@ urlpatterns = [
     path('logout/', logout_view, name='logout'),
     path('profile/', profile, name='profile'),
     path('theme-preference/', save_theme_preference, name='save_theme_preference'),
+    path('password-change/', auth_views.PasswordChangeView.as_view(
+        template_name='pages/authentication/password_change.html',
+    ), name='password_change'),
+    path('password-change/done/', auth_views.PasswordChangeDoneView.as_view(
+        template_name='pages/authentication/password_change_done.html',
+    ), name='password_change_done'),
     path('password-reset/', auth_views.PasswordResetView.as_view(
         template_name='pages/authentication/forgot_password.html',
         email_template_name='registration/password_reset_email.txt',

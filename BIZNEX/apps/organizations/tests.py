@@ -414,3 +414,67 @@ class NetworkPortalTests(TestCase):
         self.assertIsNotNone(chapter_message.read_at)
         self.client.force_login(self.outsider)
         self.assertEqual(self.client.get(reverse('chapter_message_detail', args=[chapter_message.pk])).status_code, 404)
+
+    def test_community_feed_organization_edit_and_audit_logs(self):
+        from apps.organizations.models import AuditLog, GroupComment, GroupPost
+
+        group = NetworkGroup.objects.create(
+            organization=self.organization,
+            name='Madurai Founders Circle',
+            description='Weekly collaboration group.',
+            created_by=self.admin,
+        )
+        group.members.add(self.member_user)
+
+        self.client.force_login(self.member_user)
+        post_resp = self.client.post(reverse('network_group_detail', args=[group.pk]), {
+            'action': 'create_post',
+            'body': 'Looking for B2B SaaS partners in Madurai.',
+        })
+        self.assertEqual(post_resp.status_code, 302)
+        post = GroupPost.objects.get(group=group, author=self.member_user)
+
+        comment_resp = self.client.post(reverse('network_group_detail', args=[group.pk]), {
+            'action': 'add_comment',
+            'post_id': post.pk,
+            'body': 'Happy to connect!',
+        })
+        self.assertEqual(comment_resp.status_code, 302)
+        self.assertTrue(GroupComment.objects.filter(post=post, author=self.member_user).exists())
+
+        like_resp = self.client.post(reverse('network_group_detail', args=[group.pk]), {
+            'action': 'toggle_like',
+            'post_id': post.pk,
+        })
+        self.assertEqual(like_resp.status_code, 302)
+        self.assertEqual(post.liked_by.count(), 1)
+
+        # Member cannot edit organization; admin can edit and create audit logs
+        self.assertEqual(self.client.get(reverse('organization_edit', args=[self.organization.pk])).status_code, 403)
+
+        self.client.force_login(self.admin)
+        edit_resp = self.client.post(reverse('organization_edit', args=[self.organization.pk]), {
+            'name': 'North Chapter',
+            'description': 'Updated description',
+            'city': 'Madurai',
+            'country': 'India',
+            'currency_code': 'INR',
+            'is_active': 'on',
+        })
+        self.assertEqual(edit_resp.status_code, 302)
+        self.organization.refresh_from_db()
+        self.assertEqual(self.organization.currency_code, 'INR')
+        self.assertTrue(AuditLog.objects.filter(actor=self.admin, action='Organization updated').exists())
+
+        logs_resp = self.client.get(reverse('audit_log_list'))
+        self.assertEqual(logs_resp.status_code, 200)
+        self.assertContains(logs_resp, 'Organization updated')
+
+        # Non-manager member must not see admin audit log entries
+        self.client.force_login(self.member_user)
+        self.assertNotContains(self.client.get(reverse('audit_log_list')), 'Organization updated')
+
+        # Missing group image file on disk must return 404 rather than 500
+        group.image.name = 'network-groups/nonexistent-missing.png'
+        group.save(update_fields=['image'])
+        self.assertEqual(self.client.get(reverse('network_group_image', args=[group.pk])).status_code, 404)

@@ -1,0 +1,8 @@
+{% comment %}
+Reusable Badge Component
+Parameters: label, tone ('green'|'gold'|'warning'|'danger'|'neutral'), icon, extra_class
+{% endcomment %}
+<span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold {{ extra_class|default:'' }} {% if tone == 'gold' %}bg-amber-50 text-amber-800 border border-amber-200{% elif tone == 'warning' %}bg-amber-50 text-amber-800{% elif tone == 'danger' %}bg-red-50 text-red-700{% elif tone == 'neutral' %}bg-slate-100 text-slate-700{% else %}bg-emerald-50 text-emerald-800{% endif %}">
+  {% if icon %}<i class="bi {{ icon }}" aria-hidden="true"></i>{% endif %}
+  <span>{{ label }}</span>
+</span>

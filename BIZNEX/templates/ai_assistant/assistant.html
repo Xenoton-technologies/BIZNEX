@@ -1,8 +1,18 @@
 {% extends 'base.html' %}
 {% load static %}
-{% block title %}AI Assistant | BIZNEX{% endblock %}
+{% block title %}AI Assistant | {{ brand.title }}{% endblock %}
 {% block content %}
-<div class="page-heading"><div><h1>BIZNEX AI Assistant</h1><p>Real-time help across your authorized business network</p></div><button class="btn btn-outline-secondary" id="newConversation" data-url="{% url 'ai_new_conversation' %}"><i class="bi bi-plus-lg me-1"></i>New conversation</button></div>
+<div class="page-heading"><div><h1>{{ brand.ai_name }}</h1><p>Real-time help across your authorized business network</p></div><button class="btn btn-outline-secondary" id="newConversation" data-url="{% url 'ai_new_conversation' %}"><i class="bi bi-plus-lg me-1"></i>New conversation</button></div>
+<div class="d-lg-none panel mb-3 p-3">
+  <label class="form-label small fw-semibold mb-1" for="aiConversationMobileSelect">Saved conversations</label>
+  <select class="form-select form-select-sm" id="aiConversationMobileSelect" onchange="if(this.value){window.location.href='?conversation_id='+encodeURIComponent(this.value);}">
+    {% for item in conversations %}
+      <option value="{{ item.pk }}" {% if item.pk == conversation.pk %}selected{% endif %}>{{ item.title|default:'New conversation' }}</option>
+    {% empty %}
+      <option value="">No previous conversations</option>
+    {% endfor %}
+  </select>
+</div>
 <div class="ai-layout">
   <aside class="ai-history panel">
     <div class="d-flex justify-content-between align-items-center mb-3"><strong>Conversations</strong><button class="icon-btn" id="clearConversation" title="Clear conversation"><i class="bi bi-trash3"></i></button></div>
@@ -26,7 +36,7 @@
           {% endif %}
         </div>
       {% empty %}
-        <div class="ai-message assistant">Hello! I'm your BIZNEX AI Assistant. I can help you discover available members, find the right business connections, create referrals, and schedule meetings across your authorized organizations. How can I help you today?</div>
+        <div class="ai-message assistant">Hello! I'm your {{ brand.ai_name }}. I can help you discover available members, find the right business connections, create referrals, and schedule meetings across your authorized organizations. How can I help you today?</div>
       {% endfor %}
     </div>
     <div class="ai-suggestions">

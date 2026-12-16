@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% block title %}Picture Gallery | BIZNEX{% endblock %}
+{% block title %}Picture Gallery | {{ brand.title }}{% endblock %}
 {% block content %}
 <div class="page-heading"><div><span class="dashboard-eyebrow">Network</span><h1>Picture gallery</h1><p>Share chapter events and moments with your authorized network.</p></div></div>
 <section class="panel network-form-panel mb-4"><div class="row align-items-end g-3"><div class="col-lg-4"><span class="dashboard-eyebrow">Chapter memories</span><h2 class="mb-0">Add a photo</h2><p class="text-muted small mb-0">JPEG, PNG or WebP · maximum 5 MB.</p></div><div class="col-lg-8"><form method="post" enctype="multipart/form-data" class="row g-2 align-items-end" novalidate>{% csrf_token %}{% for field in form %}<div class="{% if field.name == 'image' %}col-md-4{% elif field.name == 'caption' %}col-md-3{% else %}col-md-3{% endif %}"><label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% for error in field.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}</div>{% endfor %}<div class="col-md-2"><button class="btn btn-primary w-100" type="submit"><i class="bi bi-cloud-arrow-up me-1"></i>Upload photo</button></div></form></div></div></section>

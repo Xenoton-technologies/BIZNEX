@@ -9,7 +9,9 @@ from django.contrib import messages
 from django.utils import timezone
 from django.core.cache import cache
 from django.core.exceptions import ValidationError
+from django.views.decorators.http import require_POST
 from .models import Event, Visitor
+from apps.crm.models import Lead, LeadActivity
 from apps.organizations.utils import accessible_organizations, get_authorized_organization
 from apps.notifications.models import Notification
 from apps.organizations.models import BusinessCategory
@@ -28,7 +30,7 @@ class EventForm(forms.ModelForm):
 class VisitorForm(forms.ModelForm):
     class Meta:
         model = Visitor
-        fields = ['name','email','phone','business_category','attended','follow_up_status']
+        fields = ['name', 'email', 'phone', 'business_category', 'confirmation_status', 'attended', 'follow_up_status']
 
 
 class PublicVisitorRegistrationForm(forms.ModelForm):
@@ -66,9 +68,16 @@ def event_create(request):
         get_authorized_organization(request.user, event.organization_id)
         event.created_by = request.user
         event.save()
-        for membership in event.organization.memberships.filter(is_active=True).select_related('user'):
-            if membership.user != request.user:
-                Notification.objects.create(user=membership.user, title='Organization Event Created', message=f'{event.title} is scheduled for {event.date}', link=f'/events/{event.pk}/')
+        Notification.objects.bulk_create([
+            Notification(
+                user=membership.user,
+                title='Organization Event Created',
+                message=f'{event.title} is scheduled for {event.date}',
+                link=f'/events/{event.pk}/',
+            )
+            for membership in event.organization.memberships.filter(is_active=True).select_related('user')
+            if membership.user != request.user
+        ])
         messages.success(request, 'Event created.')
         return redirect('event_list')
     return render(request, 'events/form.html', {'form': form})
@@ -84,6 +93,7 @@ def event_detail(request, pk):
     if request.method == 'POST' and form.is_valid():
         visitor = form.save(commit=False)
         visitor.event = event
+        visitor.invited_by = request.user
         visitor.save()
         Notification.objects.create(user=event.created_by, title='Visitor Registered', message=f'{visitor.name} registered for {event.title}', link=f'/events/{event.pk}/')
         messages.success(request, 'Visitor registered.')
@@ -99,6 +109,7 @@ def visitor_create(request):
     if request.method == 'POST' and form.is_valid():
         visitor = form.save(commit=False)
         visitor.event = event
+        visitor.invited_by = request.user
         visitor.save()
         Notification.objects.create(user=event.created_by, title='Visitor Registered', message=f'{visitor.name} registered for {event.title}', link=f'/events/{event.pk}/')
         messages.success(request, 'Visitor registered.')
@@ -118,11 +129,43 @@ def visitor_edit(request, pk):
     return render(request, 'events/visitor_form.html', {'form': form, 'event': visitor.event, 'editing': True})
 
 
+@login_required
+@require_POST
+def visitor_convert_to_lead(request, pk):
+    organizations = accessible_organizations(request.user)
+    visitor = get_object_or_404(
+        Visitor.objects.select_related('event__organization'),
+        pk=pk,
+        event__organization__in=organizations,
+    )
+    if visitor.converted_lead_id:
+        messages.info(request, 'Visitor has already been converted to a CRM lead.')
+        return redirect('lead_detail', pk=visitor.converted_lead_id)
+    lead = Lead.objects.create(
+        organization=visitor.event.organization,
+        owner=request.user,
+        assigned_to=request.user,
+        name=visitor.name,
+        email=visitor.email,
+        phone=visitor.phone,
+        source=f'Event Visitor: {visitor.event.title}',
+        status='qualified',
+        notes=f'Converted from visitor record #{visitor.pk}',
+    )
+    LeadActivity.objects.create(lead=lead, actor=request.user, activity='Converted from Event Visitor')
+    visitor.converted_lead = lead
+    visitor.follow_up_status = 'closed'
+    visitor.save(update_fields=['converted_lead', 'follow_up_status'])
+    messages.success(request, f'Visitor {visitor.name} converted to CRM Lead.')
+    return redirect('lead_detail', pk=lead.pk)
+
+
 def public_visitor_registration(request, token):
     event = get_object_or_404(
-        Event,
+        Event.objects.select_related('organization'),
         registration_token=token,
         is_public=True,
+        organization__is_active=True,
         date__gte=timezone.localdate(),
     )
     form = PublicVisitorRegistrationForm(request.POST or None)
@@ -141,6 +184,9 @@ def public_visitor_registration(request, token):
         if submission_count > 10:
             form.add_error(None, 'Too many registration attempts. Please try again in a few minutes.')
             return render(request, 'events/public_visitor_registration.html', {'event': event, 'form': form}, status=429)
+        email = (form.cleaned_data.get('email') or '').strip()
+        if email and Visitor.objects.filter(event=event, email__iexact=email).exists():
+            return render(request, 'events/visitor_registration_success.html', {'event': event, 'already_registered': True})
         visitor = form.save(commit=False)
         visitor.event = event
         visitor.save()

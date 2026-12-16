@@ -46,3 +46,29 @@ class MemberAvailability(models.Model):
 
     def __str__(self):
         return f"{self.member} - {self.date} {self.start_time}-{self.end_time}: {self.status}"
+
+
+class LearningCredit(models.Model):
+    STATUS_CHOICES = [
+        ('pending', 'Pending Approval'),
+        ('approved', 'Approved'),
+        ('rejected', 'Rejected'),
+    ]
+    organization = models.ForeignKey(Organization, on_delete=models.CASCADE, related_name='learning_credits')
+    member = models.ForeignKey(MemberProfile, on_delete=models.CASCADE, related_name='learning_credits')
+    title = models.CharField(max_length=180)
+    credits = models.DecimalField(max_digits=5, decimal_places=2)
+    activity_date = models.DateField()
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='pending')
+    approved_by = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True, related_name='approved_learning_credits',
+    )
+    notes = models.CharField(max_length=255, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-activity_date', '-created_at']
+        indexes = [models.Index(fields=['organization', 'status', 'activity_date'])]
+
+    def __str__(self):
+        return f'{self.member} - {self.title} ({self.credits})'

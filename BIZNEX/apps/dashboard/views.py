@@ -1,5 +1,7 @@
 from django.contrib.auth.decorators import login_required
-from django.db.models import Q
+from decimal import Decimal
+from django.db.models import Q, Sum
+from apps.organizations.models import OrganizationMembership
 from django.http import JsonResponse
 from django.shortcuts import redirect, render
 from django.utils import timezone
@@ -126,11 +128,28 @@ def reports(request):
     referrals = Referral.objects.filter(organization__in=organizations)
     meetings = Meeting.objects.filter(organization__in=organizations)
     leads = Lead.objects.filter(organization__in=organizations)
+
+    # Enforce role-based isolation: non-managers see only their own referrals, meetings & leads
+    is_global_or_manager = (
+        request.user.is_superuser
+        or getattr(getattr(request.user, 'profile', None), 'role', '') == 'super_admin'
+        or OrganizationMembership.objects.filter(
+            user=request.user, organization__in=organizations, is_active=True, role__in=('admin', 'leader'),
+        ).exists()
+    )
+    if not is_global_or_manager:
+        referrals = referrals.filter(
+            Q(sender=request.user) | Q(recipient=request.user) | Q(assigned_member=request.user)
+        ).distinct()
+        meetings = meetings.filter(Q(created_by=request.user) | Q(participants=request.user)).distinct()
+        leads = leads.filter(Q(owner=request.user) | Q(assigned_to=request.user)).distinct()
+
     today = timezone.localdate()
     eligible_referrals = referrals.count()
     conversion_rate = round((referrals.filter(status='converted').count() / eligible_referrals * 100), 1) if eligible_referrals else 0
     total_leads = leads.count()
     lead_conversion_rate = round((leads.filter(status='won').count() / total_leads * 100), 1) if total_leads else 0
+    won_revenue = leads.filter(status='won').aggregate(total=Sum('value'))['total'] or Decimal('0.00')
     return render(request, 'dashboard/reports.html', {
         'organizations': organizations,
         'referral_count': referrals.count(),
@@ -138,7 +157,7 @@ def reports(request):
         'pending_referrals': referrals.filter(status__in=['new', 'pending', 'in_progress']).count(),
         'meeting_count': meetings.filter(date__gte=today, status='scheduled').count(),
         'lead_count': leads.count(),
-        'won_revenue': sum((lead.value for lead in leads.filter(status='won')), start=0),
+        'won_revenue': won_revenue,
         'referral_conversion_rate': conversion_rate,
         'lead_conversion_rate': lead_conversion_rate,
     })

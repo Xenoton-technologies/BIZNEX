@@ -1,0 +1,30 @@
+{% comment %}
+Reusable Confirmation Modal Component (replaces browser window.confirm() for [data-confirm] actions)
+{% endcomment %}
+<div
+  id="bmcConfirmModal"
+  class="fixed inset-0 z-[13000] hidden items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="bmcConfirmTitle"
+>
+  <div class="tw-card w-full max-w-md rounded-2xl border p-6 shadow-2xl">
+    <div class="flex items-start gap-3">
+      <span class="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-amber-100 text-amber-700">
+        <i class="bi bi-exclamation-triangle-fill text-lg" aria-hidden="true"></i>
+      </span>
+      <div class="min-w-0 flex-1">
+        <h2 id="bmcConfirmTitle" class="text-base font-extrabold">Confirm Action</h2>
+        <p id="bmcConfirmMessage" class="mt-1.5 text-sm leading-6 text-slate-600"></p>
+      </div>
+    </div>
+    <div class="mt-6 flex items-center justify-end gap-2.5">
+      <button type="button" id="bmcConfirmCancel" class="tw-btn-secondary min-h-[40px] px-4 py-2 text-xs">
+        Cancel
+      </button>
+      <button type="button" id="bmcConfirmProceed" class="tw-btn-primary min-h-[40px] px-4 py-2 text-xs">
+        Confirm
+      </button>
+    </div>
+  </div>
+</div>

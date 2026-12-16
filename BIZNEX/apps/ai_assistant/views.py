@@ -25,15 +25,23 @@ def _conversation_for_request(request, conversation_id=None):
 
 @login_required
 def assistant_page(request):
-    conversations = AIConversation.objects.filter(owner=request.user)
-    conversation = conversations.first()
+    conversations = AIConversation.objects.filter(owner=request.user).order_by('-updated_at')
+    requested_id = request.GET.get('conversation_id')
+    conversation = None
+    if requested_id:
+        try:
+            conversation = conversations.filter(pk=int(requested_id)).first()
+        except (TypeError, ValueError):
+            conversation = None
+    if not conversation:
+        conversation = conversations.first()
     if not conversation:
         conversation = AIConversation.objects.create(owner=request.user)
-    messages = conversation.messages.all()
+    chat_messages = conversation.messages.all()
     return render(request, 'ai_assistant/assistant.html', {
         'conversations': conversations,
         'conversation': conversation,
-        'chat_messages': messages,
+        'chat_messages': chat_messages,
     })
 
 
@@ -160,7 +168,7 @@ def _process_intent(request, conversation, text, confirmed_payload=None):
         history = [{'role': role, 'content': content} for role, content in reversed(history)]
         history.append({'role': 'user', 'content': text})
         answer, usage = llm.chat([
-            {'role': 'system', 'content': 'You are BIZNEX AI Assistant. Answer only with information from the user prompt or clearly state that database-backed data is unavailable. Never invent member, referral, or meeting records.'},
+            {'role': 'system', 'content': 'You are BMC AI Assistant (Business Master Communion). Answer only with information from the user prompt or clearly state that database-backed data is unavailable. Never invent member, referral, or meeting records.'},
             *history,
         ])
         return answer, {}, 'llm_response', 'completed', usage
@@ -176,10 +184,11 @@ def send_message(request):
     text = request.POST.get('message', '').strip()
     if not text:
         return JsonResponse({'success': False, 'error': 'Please enter a message.'}, status=400)
-    recent_count = sum(
-        1 for conversation in AIConversation.objects.filter(owner=request.user)
-        for message in conversation.messages.filter(role='user', created_at__gte=timezone.now() - timedelta(minutes=1))
-    )
+    recent_count = AIMessage.objects.filter(
+        conversation__owner=request.user,
+        role='user',
+        created_at__gte=timezone.now() - timedelta(minutes=1),
+    ).count()
     if recent_count >= 30:
         return JsonResponse({'success': False, 'error': 'AI message rate limit reached. Please wait one minute.'}, status=429)
     conversation_id = request.POST.get('conversation_id')

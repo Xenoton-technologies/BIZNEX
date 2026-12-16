@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% block title %}Connections | BIZNEX{% endblock %}
+{% block title %}Connections | {{ brand.title }}{% endblock %}
 {% block content %}
 <div class="page-heading"><div><span class="dashboard-eyebrow">Network</span><h1>Connections</h1><p>Meet chapter members and manage your introductions.</p></div></div>
 <div class="row g-3 mb-3"><div class="col-lg-7"><section class="panel"><div class="panel-heading-row"><h2 class="panel-title mb-0">Connection requests</h2><span class="badge text-bg-light">{{ incoming_requests|length }} pending</span></div>

@@ -21,10 +21,10 @@
 
       <!-- Mobile & Tablet Footer & Legal Links -->
       <footer class="mx-auto mt-auto flex w-full max-w-[480px] flex-wrap items-center justify-between gap-3 pt-6 text-xs text-slate-500 lg:hidden">
-        <span>&copy; 2026 BIZNEX</span>
+        <span>{{ brand.copyright }}</span>
         <div class="flex items-center gap-4">
-          <a href="#terms" data-legal-modal="terms" class="font-semibold text-slate-600 hover:text-biznex-700">Terms</a>
-          <a href="#privacy" data-legal-modal="privacy" class="font-semibold text-slate-600 hover:text-biznex-700">Privacy</a>
+          <a href="#terms" data-legal-modal="terms" class="font-semibold text-slate-600 hover:text-bmc-700">Terms</a>
+          <a href="#privacy" data-legal-modal="privacy" class="font-semibold text-slate-600 hover:text-bmc-700">Privacy</a>
         </div>
       </footer>
     </main>
@@ -39,9 +39,9 @@
   aria-modal="true"
   aria-labelledby="legalModalTitle"
 >
-  <div class="w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl">
+  <div class="tw-card w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl">
     <div class="flex items-center justify-between gap-4 border-b border-slate-100 pb-4">
-      <h2 id="legalModalTitle" class="text-lg font-extrabold text-biznex-950">BIZNEX Notice</h2>
+      <h2 id="legalModalTitle" class="text-lg font-extrabold text-bmc-950">{{ brand.name }} Notice</h2>
       <button
         type="button"
         data-legal-close

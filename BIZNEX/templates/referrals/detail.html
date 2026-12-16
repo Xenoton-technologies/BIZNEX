@@ -1,1 +1,77 @@
-{% extends 'base.html' %}{% block nav_referrals %}active{% endblock %}{% block content %}<div class="page-heading"><div><h1>{{ referral.title }}</h1><p>{{ referral.organization.name }} · {{ referral.get_priority_display }} priority</p></div></div><div class="row g-3"><div class="col-lg-8"><div class="panel"><h5>Opportunity</h5><p>{{ referral.description }}</p>{% if referral.contact_person %}<h6>Contact</h6><p>{{ referral.contact_person }} · {{ referral.contact_details }}</p>{% endif %}<h6>History</h6>{% for item in referral.history.all %}<div class="border-bottom py-2 small">{{ item.get_status_display }} by {{ item.changed_by }} · {{ item.changed_at|date:"M d, Y H:i" }}</div>{% endfor %}</div></div><div class="col-lg-4"><div class="panel"><h5>Update status</h5><form method="post">{% csrf_token %}<label class="form-label">Status</label><select class="form-select" name="status"><option value="new">New</option><option value="pending">Pending</option><option value="accepted">Accepted</option><option value="in_progress">In Progress</option><option value="converted">Converted</option><option value="not_converted">Not Converted</option><option value="rejected">Rejected</option></select><label class="form-label mt-3">Notes</label><textarea class="form-control" name="notes">{{ referral.notes }}</textarea><button class="btn btn-primary mt-3 w-100">Save update</button></form></div></div></div>{% endblock %}
+{% extends 'base.html' %}
+{% block title %}{{ referral.title }} | {{ brand.title }}{% endblock %}
+{% block nav_referrals %}active{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div>
+    <h1>{{ referral.title }}</h1>
+    <p>{{ referral.organization.name }} · {{ referral.get_priority_display }} priority</p>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <a class="btn btn-light" href="{% url 'lead_create' %}?name={{ referral.contact_person|default:referral.title|urlencode }}&amp;notes={{ referral.description|urlencode }}&amp;source=Referral%20%23{{ referral.pk }}&amp;organization={{ referral.organization_id }}">
+      <i class="bi bi-kanban me-1"></i>Create CRM Lead
+    </a>
+    <a class="btn btn-primary" href="{% url 'closed_business_list' %}?referral={{ referral.pk }}">
+      <i class="bi bi-cash-coin me-1"></i>Record Closed Business
+    </a>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-8">
+    <div class="panel mb-3">
+      <h5>Opportunity</h5>
+      <p>{{ referral.description }}</p>
+      {% if referral.contact_person %}
+        <h6>Contact</h6>
+        <p>{{ referral.contact_person }} · {{ referral.contact_details }}</p>
+      {% endif %}
+      <h6>Status History</h6>
+      {% for item in referral.history.all %}
+        <div class="border-bottom py-2 small">
+          <strong>{{ item.status|title }}</strong> by {{ item.changed_by.get_full_name|default:item.changed_by.username }} · {{ item.changed_at|date:"M d, Y H:i" }}
+          {% if item.note %}<div class="text-muted mt-1">{{ item.note }}</div>{% endif %}
+        </div>
+      {% empty %}
+        <p class="small text-muted">No status updates recorded yet.</p>
+      {% endfor %}
+    </div>
+
+    <div class="panel">
+      <div class="panel-heading-row">
+        <h5 class="mb-0">Linked Closed Business (TYFCB)</h5>
+        <a href="{% url 'closed_business_list' %}?referral={{ referral.pk }}" class="network-text-link">Add record</a>
+      </div>
+      {% for rec in closed_records %}
+        <div class="border-bottom py-2 d-flex justify-content-between align-items-center">
+          <div>
+            <strong>{{ rec.currency }} {{ rec.amount }}</strong>
+            <div class="small text-muted">{{ rec.closed_date|date:"M d, Y" }} · Beneficiary: {{ rec.beneficiary.get_full_name|default:rec.beneficiary.username }}</div>
+          </div>
+          {% include 'components/common/badge.html' with label=rec.get_status_display tone='gold' %}
+        </div>
+      {% empty %}
+        <p class="small text-muted mb-0">No closed business slips linked to this referral yet.</p>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="col-lg-4">
+    <div class="panel">
+      <h5>Update status</h5>
+      <form method="post">
+        {% csrf_token %}
+        <label class="form-label" for="refStatus">Status</label>
+        <select class="form-select" id="refStatus" name="status">
+          {% for value, label in referral.STATUS_CHOICES %}
+            <option value="{{ value }}" {% if referral.status == value %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+        <label class="form-label mt-3" for="refNotes">Notes</label>
+        <textarea class="form-control" id="refNotes" name="notes">{{ referral.notes }}</textarea>
+        <button class="btn btn-primary mt-3 w-100">Save update</button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% block title %}Chapter | BIZNEX{% endblock %}
+{% block title %}Chapter | {{ brand.title }}{% endblock %}
 {% block content %}
 <div class="page-heading"><div><span class="dashboard-eyebrow">Operations</span><h1>Chapter overview</h1><p>People, activity and upcoming moments for your selected chapter.</p></div><a class="btn btn-light" href="{% url 'organization_list' %}"><i class="bi bi-buildings me-1"></i>Organizations</a></div>
 {% if organization %}

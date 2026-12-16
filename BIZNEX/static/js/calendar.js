@@ -123,4 +123,5 @@
     });
   });
   render();
+  updateSelected(selected);
 })();

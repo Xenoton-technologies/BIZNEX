@@ -1,11 +1,13 @@
 {% extends 'base.html' %}
 {% load static %}
-{% block title %}Dashboard | BIZNEX{% endblock %}
+{% block title %}Dashboard | {{ brand.title }}{% endblock %}
 {% block nav_dashboard %}active{% endblock %}
+{% block extra_css %}
+  <link href="{% static 'css/dashboard.css' %}?v=2" rel="stylesheet">
+{% endblock %}
 {% block content %}
-<link href="{% static 'css/dashboard.css' %}?v=1" rel="stylesheet">
 
-<div id="biznexDashboardRoot" class="biznex-dashboard" data-stats-url="{% url 'dashboard_stats' %}">
+<div id="biznexDashboardRoot" class="bmc-dashboard biznex-dashboard" data-stats-url="{% url 'dashboard_stats' %}">
   <!-- Header / Welcome Section -->
   <section class="dash-card p-4 p-lg-4" aria-label="Dashboard welcome header">
     <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3">
@@ -37,11 +39,11 @@
           </span>
         </div>
         <p class="small text-muted mb-0">
-          Track referrals, closed deal value, visitor engagement, and scheduled meetings across your authorized BIZNEX workspace.
+          Track referrals, closed deal value, visitor engagement, and scheduled meetings across your authorized {{ brand.name }} workspace.
         </p>
       </div>
       <div class="dashboard-actions d-flex flex-wrap gap-2 shrink-0">
-        <a href="{% url 'ai_assistant' %}" class="btn btn-light"><i class="bi bi-stars me-1"></i>Ask BIZNEX AI</a>
+        <a href="{% url 'ai_assistant' %}" class="btn btn-light"><i class="bi bi-stars me-1"></i>Ask {{ brand.ai_short_name }}</a>
         <a href="{% url 'referral_create' %}" class="btn btn-primary"><i class="bi bi-plus-lg me-1"></i>Create referral</a>
       </div>
     </div>
@@ -130,7 +132,7 @@
                   </span>
                 </div>
                 <div class="dash-kpi-value" data-kpi="revenue_received">{{ metrics.revenue_received_display }}</div>
-                <div class="small text-muted mt-1"><span data-kpi="won_deals_count">{{ metrics.won_deals_count }} won deal{{ metrics.won_deals_count|pluralize }}</span> · Currency not configured</div>
+                <div class="small text-muted mt-1"><span data-kpi="won_deals_count">{{ metrics.won_deals_count }} won deal{{ metrics.won_deals_count|pluralize }}</span> · {% if metrics.currency_configured %}{{ metrics.currency_code }} configured{% else %}Currency not configured{% endif %}</div>
               </div>
               <div class="dash-kpi-actions">
                 <a href="{% url 'lead_create' %}" class="dash-kpi-link is-primary">Add Deal</a>
@@ -178,7 +180,7 @@
             </article>
           </div>
 
-          <!-- 4. TYFCB Given (Honest unavailable state) -->
+          <!-- 4. TYFCB / Closed Business Given -->
           <div class="col-12 col-sm-6 col-lg-3 col-xl-6">
             <article class="dash-kpi-card h-100">
               <div>
@@ -188,11 +190,12 @@
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 17a1 1 0 0 1-1 1H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4a1 1 0 0 1 1 1z"/><path d="M13 7a1 1 0 0 1 1-1h4a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-4a1 1 0 0 1-1-1z"/></svg>
                   </span>
                 </div>
-                <div class="dash-kpi-value is-muted">Unavailable</div>
-                <div class="small text-muted mt-1">Dedicated TYFCB slips are not configured in BIZNEX models.</div>
+                <div class="dash-kpi-value" data-kpi="tyfcb_given">{{ metrics.tyfcb_given_display }}</div>
+                <div class="small text-muted mt-1">Approved closed business shared</div>
               </div>
               <div class="dash-kpi-actions">
-                <a href="{% url 'lead_list' %}" class="dash-kpi-link is-secondary">View CRM Deals</a>
+                <a href="{% url 'closed_business_list' %}" class="dash-kpi-link is-primary">Record TYFCB</a>
+                <a href="{% url 'lead_list' %}" class="dash-kpi-link is-secondary">CRM Deals</a>
               </div>
             </article>
           </div>
@@ -237,7 +240,7 @@
             </article>
           </div>
 
-          <!-- 7. CEUs (Honest unavailable state) -->
+          <!-- 7. Learning Credits (CEUs) -->
           <div class="col-12 col-sm-6 col-lg-3 col-xl-6">
             <article class="dash-kpi-card h-100">
               <div>
@@ -247,11 +250,12 @@
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
                   </span>
                 </div>
-                <div class="dash-kpi-value is-muted">Unavailable</div>
-                <div class="small text-muted mt-1">Education credits (CEUs) are not tracked in BIZNEX models.</div>
+                <div class="dash-kpi-value" data-kpi="ceus_total">{{ metrics.ceus_display }}</div>
+                <div class="small text-muted mt-1">Approved learning credits</div>
               </div>
               <div class="dash-kpi-actions">
-                <a href="{% url 'reports' %}" class="dash-kpi-link is-secondary">View Reports</a>
+                <a href="{% url 'learning_credit_list' %}" class="dash-kpi-link is-primary">Log Credits</a>
+                <a href="{% url 'reports' %}" class="dash-kpi-link is-secondary">Reports</a>
               </div>
             </article>
           </div>
@@ -332,6 +336,30 @@
         <a href="{% url 'event_list' %}" class="dash-quick-btn">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/></svg>
           <span>View Upcoming Events</span>
+        </a>
+      </div>
+      <div class="col-6 col-md-4 col-xl-3">
+        <a href="{% url 'closed_business_list' %}" class="dash-quick-btn">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M11 17a1 1 0 0 1-1 1H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4a1 1 0 0 1 1 1z"/><path d="M13 7a1 1 0 0 1 1-1h4a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-4a1 1 0 0 1-1-1z"/></svg>
+          <span>Record TYFCB</span>
+        </a>
+      </div>
+      <div class="col-6 col-md-4 col-xl-3">
+        <a href="{% url 'learning_credit_list' %}" class="dash-quick-btn">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+          <span>Log Learning Credits</span>
+        </a>
+      </div>
+      <div class="col-6 col-md-4 col-xl-3">
+        <a href="{% url 'member_availability' %}" class="dash-quick-btn">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          <span>My Availability</span>
+        </a>
+      </div>
+      <div class="col-6 col-md-4 col-xl-3">
+        <a href="{% url 'business_directory' %}" class="dash-quick-btn">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+          <span>Search Member Directory</span>
         </a>
       </div>
     </div>
@@ -513,7 +541,7 @@
           <h2 id="aiRecommendationsHeading" class="h6 fw-bold mb-1 text-uppercase" style="letter-spacing:.06em;">AI Business Recommendations</h2>
           <p class="small text-muted mb-0">{{ ai_recommendation_status }}</p>
         </div>
-        <a href="{% url 'ai_assistant' %}" class="btn btn-primary shrink-0"><i class="bi bi-stars me-1"></i>Ask BIZNEX AI</a>
+        <a href="{% url 'ai_assistant' %}" class="btn btn-primary shrink-0"><i class="bi bi-stars me-1"></i>Ask {{ brand.ai_short_name }}</a>
       </section>
     </div>
   </div>

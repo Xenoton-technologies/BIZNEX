@@ -94,3 +94,38 @@ class PublicVisitorRegistrationTests(TestCase):
         }, REMOTE_ADDR='192.0.2.88')
         self.assertEqual(limited.status_code, 429)
         self.assertEqual(Visitor.objects.filter(event=self.public_event).count(), 10)
+
+    def test_duplicate_email_registration_and_visitor_convert_to_lead(self):
+        from apps.crm.models import Lead
+        from apps.organizations.models import OrganizationMembership
+
+        OrganizationMembership.objects.create(
+            organization=self.organization, user=self.owner, role='admin', is_active=True,
+        )
+        portal_url = reverse('public_visitor_registration', args=[self.public_event.registration_token])
+        self.client.post(portal_url, {
+            'name': 'Repeat Guest',
+            'email': 'repeat@example.test',
+            'phone': '5559999',
+            'business_category': '',
+            'website': '',
+        })
+        dup = self.client.post(portal_url, {
+            'name': 'Repeat Guest',
+            'email': 'REPEAT@example.test',
+            'phone': '5559999',
+            'business_category': '',
+            'website': '',
+        })
+        self.assertEqual(dup.status_code, 200)
+        self.assertContains(dup, 'Already registered!')
+        self.assertEqual(Visitor.objects.filter(event=self.public_event, email__iexact='repeat@example.test').count(), 1)
+
+        visitor = Visitor.objects.get(event=self.public_event, email='repeat@example.test')
+        self.client.force_login(self.owner)
+        convert = self.client.post(reverse('visitor_convert_to_lead', args=[visitor.pk]))
+        self.assertEqual(convert.status_code, 302)
+        visitor.refresh_from_db()
+        self.assertIsNotNone(visitor.converted_lead_id)
+        self.assertEqual(visitor.follow_up_status, 'closed')
+        self.assertTrue(Lead.objects.filter(pk=visitor.converted_lead_id, organization=self.organization).exists())

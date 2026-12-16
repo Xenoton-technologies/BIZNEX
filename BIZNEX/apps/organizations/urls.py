@@ -1,5 +1,11 @@
 from django.urls import path
-from .views import organization_list, organization_create, organization_detail
+from .views import (
+    audit_log_list,
+    organization_create,
+    organization_detail,
+    organization_edit,
+    organization_list,
+)
 from .network_views import (
     chapter_overview,
     chapter_report,
@@ -32,6 +38,7 @@ from .network_views import (
 urlpatterns = [
     path('', organization_list, name='organization_list'),
     path('create/', organization_create, name='organization_create'),
+    path('audit/', audit_log_list, name='audit_log_list'),
     path('groups/', network_groups, name='network_group_list'),
     path('groups/<int:pk>/membership/<str:action>/', network_group_join, name='network_group_join'),
     path('groups/<int:pk>/', network_group_detail, name='network_group_detail'),
@@ -58,5 +65,6 @@ urlpatterns = [
     path('chapter/documents/<int:pk>/delete/', chapter_document_delete, name='chapter_document_delete'),
     path('chapter/messages/', chapter_messages, name='chapter_messages'),
     path('chapter/messages/<int:pk>/', chapter_message_detail, name='chapter_message_detail'),
+    path('<int:pk>/edit/', organization_edit, name='organization_edit'),
     path('<int:pk>/', organization_detail, name='organization_detail'),
 ]

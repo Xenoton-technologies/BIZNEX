@@ -1,7 +1,8 @@
 {% extends 'base.html' %}
 {% block nav_meetings %}active{% endblock %}
+{% block title %}{% if editing %}Edit meeting{% else %}Schedule meeting{% endif %} | {{ brand.title }}{% endblock %}
 {% block content %}
-<div class="page-heading"><div><h1>{% if editing %}Edit meeting{% else %}Schedule meeting{% endif %}</h1><p>Meeting details are synchronized with the BIZNEX calendar</p></div></div>
+<div class="page-heading"><div><h1>{% if editing %}Edit meeting{% else %}Schedule meeting{% endif %}</h1><p>Meeting details are synchronized with the {{ brand.name }} calendar</p></div></div>
 <form method="post" class="premium-form panel">{% csrf_token %}<div class="premium-form-grid meeting-form-grid">{{ form.as_p }}</div><div class="premium-form-actions"><button class="btn btn-primary">Save meeting</button><a class="btn btn-light" href="{% url 'meeting_calendar' %}">Cancel</a></div></form>
 {% endblock %}
 {% block scripts %}

@@ -9,9 +9,9 @@ from django.utils import timezone
 from apps.crm.models import Lead
 from apps.events.models import Event, Visitor
 from apps.meetings.models import Meeting
-from apps.members.models import MemberProfile
+from apps.members.models import LearningCredit, MemberProfile
 from apps.organizations.models import BusinessCategory, BusinessProfile, Organization, OrganizationMembership
-from apps.referrals.models import Referral
+from apps.referrals.models import ClosedBusinessRecord, Referral
 
 
 class DashboardPresentationTests(TestCase):
@@ -194,7 +194,47 @@ class DashboardPerformanceTests(TestCase):
         self.assertContains(resp_member, '90%')
         self.assertContains(resp_member, 'Profile photo')
         self.assertContains(resp_member, reverse('profile'))
-        self.assertContains(resp_member, 'Unavailable')
+        self.assertContains(resp_member, 'data-kpi="tyfcb_given"')
+        self.assertContains(resp_member, 'data-kpi="ceus_total"')
+
+        # Test currency_code + approved ClosedBusinessRecord (TYFCB) + LearningCredit (CEUs)
+        self.org_a.currency_code = 'INR'
+        self.org_a.save(update_fields=['currency_code'])
+        ClosedBusinessRecord.objects.create(
+            organization=self.org_a,
+            recorded_by=self.member,
+            beneficiary=self.org_admin,
+            amount=Decimal('25000.00'),
+            currency='INR',
+            status='approved',
+            approved_by=self.org_admin,
+            closed_date=timezone.localdate(),
+        )
+        ClosedBusinessRecord.objects.create(
+            organization=self.org_a,
+            recorded_by=self.member,
+            beneficiary=self.org_admin,
+            amount=Decimal('99000.00'),
+            currency='INR',
+            status='pending',
+            closed_date=timezone.localdate(),
+        )
+        member_profile = MemberProfile.objects.get(user=self.member, organization=self.org_a)
+        LearningCredit.objects.create(
+            organization=self.org_a,
+            member=member_profile,
+            title='Leadership Workshop',
+            credits=Decimal('4.50'),
+            activity_date=timezone.localdate(),
+            status='approved',
+            approved_by=self.org_admin,
+        )
+        stats_json = self.client.get(reverse('dashboard_stats'), {'period': '6m'}).json()
+        self.assertEqual(stats_json['metrics']['currency_code'], 'INR')
+        self.assertEqual(stats_json['metrics']['tyfcb_given'], 25000.0)
+        self.assertEqual(stats_json['metrics']['ceus_total'], 4.5)
+        self.assertTrue(stats_json['metrics']['tyfcb_supported'])
+        self.assertTrue(stats_json['metrics']['ceus_supported'])
 
         # Test empty state for user with zero organizations/records
         self.client.force_login(self.other_user)

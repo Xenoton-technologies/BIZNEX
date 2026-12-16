@@ -1,8 +1,12 @@
+import logging
+
 from django.contrib import messages
 from django.contrib.auth import login, logout
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.forms import AuthenticationForm
 from django.contrib.auth.models import User
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.contrib.auth.views import PasswordResetView
 from django import forms
 from django.http import JsonResponse
@@ -11,7 +15,10 @@ from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
+from apps.accounts.models import UserProfile
 from apps.organizations.models import OrganizationMembership
+
+logger = logging.getLogger(__name__)
 
 
 class RegistrationForm(forms.ModelForm):
@@ -33,8 +40,21 @@ class RegistrationForm(forms.ModelForm):
 
     def clean(self):
         cleaned = super().clean()
-        if cleaned.get('password') != cleaned.get('password_confirm'):
+        password = cleaned.get('password')
+        password_confirm = cleaned.get('password_confirm')
+        if password and password_confirm and password != password_confirm:
             raise forms.ValidationError('Passwords do not match.')
+        if password:
+            candidate_user = User(
+                username=cleaned.get('username') or '',
+                email=cleaned.get('email') or '',
+                first_name=cleaned.get('first_name') or '',
+                last_name=cleaned.get('last_name') or '',
+            )
+            try:
+                validate_password(password, user=candidate_user)
+            except DjangoValidationError as exc:
+                self.add_error('password', list(exc.messages))
         return cleaned
 
     def clean_username(self):
@@ -71,6 +91,20 @@ def _resolve_user_role_summary(user):
         user=user, is_active=True, role='admin',
     ).exists():
         return 'organization_admin'
+    if profile_role == 'chapter_leader' or OrganizationMembership.objects.filter(
+        user=user, is_active=True, role='leader',
+    ).exists():
+        return 'chapter_leader'
+    if profile_role in ('', 'visitor'):
+        membership = (
+            OrganizationMembership.objects.filter(user=user, is_active=True)
+            .order_by('id')
+            .first()
+        )
+        if membership:
+            if membership.role == 'owner':
+                return 'business_owner'
+            return membership.role
     return profile_role or 'member'
 
 
@@ -88,13 +122,24 @@ def _resolve_post_login_redirect(request, user, next_url=None):
 
 
 def _normalize_login_post_data(post_data):
-    """Allow login by unique email without bypassing Django's ModelBackend."""
+    """Normalize whitespace and allow unique-email login via Django's ModelBackend."""
     data = post_data.copy()
-    identifier = (data.get('username') or '').strip()
-    if identifier and '@' in identifier and not User.objects.filter(username=identifier).exists():
+    raw_identifier = data.get('username') or ''
+    identifier = raw_identifier.strip()
+    if not identifier:
+        return data
+
+    if identifier != raw_identifier and User.objects.filter(username=identifier).exists():
+        data['username'] = identifier
+
+    if '@' in identifier and not User.objects.filter(username=identifier).exists():
         matches = User.objects.filter(email__iexact=identifier)
         if matches.count() == 1:
             data['username'] = matches.first().username
+        elif matches.count() > 1:
+            active_matches = matches.filter(is_active=True)
+            if active_matches.count() == 1:
+                data['username'] = active_matches.first().username
     return data
 
 
@@ -116,7 +161,7 @@ def register(request):
     if request.method == 'POST' and form.is_valid():
         user = form.save()
         login(request, user)
-        messages.success(request, 'Welcome to BIZNEX.')
+        messages.success(request, 'Welcome to BMC – Business Master Communion.')
         return redirect('dashboard')
     login_form = AuthenticationForm(request)
     return render(request, 'pages/authentication/register.html', {
@@ -156,6 +201,18 @@ def login_view(request):
                 })
             return redirect(target_url)
 
+        attempted_identifier = (request.POST.get('username') or '').strip()
+        logger.warning(
+            'Authentication failed for identifier=%r (exists=%s)',
+            attempted_identifier,
+            bool(
+                attempted_identifier and (
+                    User.objects.filter(username=attempted_identifier).exists()
+                    or ('@' in attempted_identifier and User.objects.filter(email__iexact=attempted_identifier).exists())
+                )
+            ),
+        )
+
         if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
             return JsonResponse({
                 'success': False,
@@ -176,7 +233,8 @@ def login_view(request):
 @login_required
 @require_POST
 def logout_view(request):
-    accent = request.user.profile.accent
+    profile, _ = UserProfile.objects.get_or_create(user=request.user)
+    accent = profile.accent
     logout(request)
     response = redirect('/')
     response.set_cookie('biznex_accent', accent, max_age=31536000, path='/', samesite='Lax', secure=request.is_secure())
@@ -193,7 +251,7 @@ def save_theme_preference(request):
     if theme_mode not in valid_modes or accent not in valid_accents:
         return JsonResponse({'success': False, 'error': 'Choose a supported theme and accent.'}, status=400)
 
-    profile = request.user.profile
+    profile, _ = UserProfile.objects.get_or_create(user=request.user)
     profile.theme_mode = theme_mode
     profile.accent = accent
     profile.save(update_fields=['theme_mode', 'accent', 'updated_at'])
@@ -204,7 +262,7 @@ def save_theme_preference(request):
 
 @login_required
 def profile(request):
-    profile = request.user.profile
+    profile, _ = UserProfile.objects.get_or_create(user=request.user)
     profile_errors = {}
     if request.method == 'POST':
         first_name = request.POST.get('first_name', '').strip()

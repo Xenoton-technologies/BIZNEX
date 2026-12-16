@@ -1,0 +1,73 @@
+{% extends 'base.html' %}
+{% block title %}Closed Business (TYFCB) | {{ brand.title }}{% endblock %}
+{% block content %}
+<div class="page-heading mb-4">
+  <div>
+    <h1>Closed Business (TYFCB)</h1>
+    <p>Record verified closed business outcomes across your {{ brand.name }} chapters.</p>
+  </div>
+  <a href="{% url 'referral_list' %}" class="btn btn-light"><i class="bi bi-arrow-left me-1"></i>Back to Referrals</a>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-4">
+    <div class="panel">
+      <h2 class="panel-title">Record Closed Business</h2>
+      <form method="post" class="premium-form">
+        {% csrf_token %}
+        {% for field in form %}
+          <div class="mb-3">
+            <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+            {{ field }}
+            {% if field.errors %}<div class="invalid-feedback d-block">{{ field.errors|striptags }}</div>{% endif %}
+          </div>
+        {% endfor %}
+        <button type="submit" class="btn btn-primary w-100">Submit Record</button>
+      </form>
+    </div>
+  </div>
+  <div class="col-lg-8">
+    <div class="panel table-responsive">
+      <h2 class="panel-title">Closed Business Ledger</h2>
+      {% if records %}
+        <table class="table align-middle">
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Chapter</th>
+              <th>Beneficiary</th>
+              <th>Amount</th>
+              <th>Status</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for r in records %}
+              <tr>
+                <td>{{ r.closed_date|date:"M d, Y" }}</td>
+                <td>{{ r.organization.name }}</td>
+                <td>{{ r.beneficiary.get_full_name|default:r.beneficiary.username }}</td>
+                <td><strong>{{ r.currency }} {{ r.amount }}</strong></td>
+                <td>{% include 'components/common/badge.html' with label=r.get_status_display tone='gold' %}</td>
+                <td>
+                  {% if r.status == 'pending' and r.organization_id in managed_org_ids %}
+                    <div class="d-flex gap-1">
+                      <form method="post" action="{% url 'closed_business_review' r.pk 'approve' %}">{% csrf_token %}<button type="submit" class="btn btn-sm btn-primary">Approve</button></form>
+                      <form method="post" action="{% url 'closed_business_review' r.pk 'reject' %}">{% csrf_token %}<button type="submit" class="btn btn-sm btn-light">Reject</button></form>
+                    </div>
+                  {% else %}
+                    <span class="small text-muted">—</span>
+                  {% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        {% include 'components/common/pagination.html' with page_obj=page_obj %}
+      {% else %}
+        {% include 'components/common/empty_state.html' with icon='bi-cash-coin' title='No closed business recorded yet' message='Submit a closed deal to credit fellow chapter members.' %}
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

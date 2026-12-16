@@ -11,7 +11,7 @@ from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import mixins, status, viewsets
 from rest_framework.decorators import action
-from rest_framework.exceptions import PermissionDenied as APIPermissionDenied
+from rest_framework.exceptions import PermissionDenied as APIPermissionDenied, ValidationError as APIValidationError
 from rest_framework.generics import ListAPIView
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
@@ -21,16 +21,18 @@ from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 
+from apps.accounts.models import UserProfile
 from apps.ai_assistant.models import AIActionLog, AIConversation, AIMessage, AIUsageLog
 from apps.ai_assistant.views import _process_intent
 from apps.crm.models import Lead
+from apps.dashboard.services import build_dashboard_payload
 from apps.events.models import Event, Visitor
 from apps.meetings.models import Meeting
-from apps.members.models import MemberProfile
+from apps.members.models import LearningCredit, MemberAvailability, MemberProfile
 from apps.notifications.models import Notification
 from apps.organizations.models import Organization, OrganizationMembership
-from apps.organizations.utils import accessible_organizations
-from apps.referrals.models import Referral, ReferralStatusHistory
+from apps.organizations.utils import accessible_organizations, is_organization_manager
+from apps.referrals.models import ClosedBusinessRecord, Referral, ReferralStatusHistory
 from .serializers import (
     AIConversationSerializer,
     EventSerializer,
@@ -44,6 +46,15 @@ from .serializers import (
     UserSummarySerializer,
     VisitorSerializer,
 )
+
+
+def _parse_int_param(value, field_name):
+    if value is None or value == '':
+        return None
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        raise APIValidationError({field_name: f'Enter a valid numeric {field_name}.'})
 
 
 def _is_org_member(user, organization):
@@ -106,11 +117,18 @@ class LogoutAPIView(APIView):
 class ProfileAPIView(APIView):
     permission_classes = (IsAuthenticated,)
 
+    def _get_profile(self, user):
+        try:
+            return user.profile
+        except UserProfile.DoesNotExist:
+            profile, _ = UserProfile.objects.get_or_create(user=user)
+            return profile
+
     def get(self, request):
-        return Response(ProfileSerializer(request.user.profile).data)
+        return Response(ProfileSerializer(self._get_profile(request.user)).data)
 
     def patch(self, request):
-        serializer = ProfileSerializer(request.user.profile, data=request.data, partial=True)
+        serializer = ProfileSerializer(self._get_profile(request.user), data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
         serializer.save()
         return Response(serializer.data)
@@ -147,8 +165,8 @@ class MemberViewSet(
         queryset = MemberProfile.objects.filter(
             organization__in=accessible_organizations(self.request.user),
         ).select_related('user', 'organization', 'industry')
-        organization_id = self.request.query_params.get('organization')
-        if organization_id:
+        organization_id = _parse_int_param(self.request.query_params.get('organization'), 'organization')
+        if organization_id is not None:
             queryset = queryset.filter(organization_id=organization_id)
         member_status = self.request.query_params.get('status')
         if member_status:
@@ -159,7 +177,10 @@ class MemberViewSet(
         organization = serializer.validated_data['organization']
         if not _is_org_member(self.request.user, organization):
             raise APIPermissionDenied('You must be an active organization member to create a member profile.')
-        serializer.save(user=self.request.user)
+        extra = {'user': self.request.user}
+        if not is_organization_manager(self.request.user, organization):
+            extra['status'] = 'active'
+        serializer.save(**extra)
 
     def perform_update(self, serializer):
         member = self.get_object()
@@ -171,6 +192,8 @@ class MemberViewSet(
             raise APIPermissionDenied('Only the profile owner or an organization admin can edit this member.')
         if member.user_id == self.request.user.pk and not _is_org_member(self.request.user, organization):
             raise APIPermissionDenied('You must be an active member of the selected organization.')
+        if not is_organization_manager(self.request.user, organization) and 'status' in serializer.validated_data:
+            serializer.validated_data['status'] = member.status
         serializer.save()
 
 
@@ -181,10 +204,17 @@ class BusinessDirectoryViewSet(viewsets.ReadOnlyModelViewSet):
     ordering = ('business_name',)
 
     def get_queryset(self):
-        return MemberProfile.objects.filter(
+        queryset = MemberProfile.objects.filter(
             organization__in=accessible_organizations(self.request.user),
             status='active',
         ).select_related('user', 'organization', 'industry')
+        organization_id = _parse_int_param(self.request.query_params.get('organization'), 'organization')
+        if organization_id is not None:
+            queryset = queryset.filter(organization_id=organization_id)
+        category_id = _parse_int_param(self.request.query_params.get('category'), 'category')
+        if category_id is not None:
+            queryset = queryset.filter(industry_id=category_id)
+        return queryset
 
 
 class ReferralViewSet(
@@ -208,8 +238,8 @@ class ReferralViewSet(
         state = self.request.query_params.get('status')
         if state:
             queryset = queryset.filter(status=state)
-        organization_id = self.request.query_params.get('organization')
-        if organization_id:
+        organization_id = _parse_int_param(self.request.query_params.get('organization'), 'organization')
+        if organization_id is not None:
             queryset = queryset.filter(organization_id=organization_id)
         return queryset.distinct()
 
@@ -273,6 +303,12 @@ class MeetingViewSet(
         ).filter(
             Q(created_by=self.request.user) | Q(participants=self.request.user),
         ).select_related('organization', 'created_by').prefetch_related('participants').distinct()
+        organization_id = _parse_int_param(self.request.query_params.get('organization'), 'organization')
+        if organization_id is not None:
+            queryset = queryset.filter(organization_id=organization_id)
+        meeting_status = self.request.query_params.get('status')
+        if meeting_status:
+            queryset = queryset.filter(status=meeting_status)
         date = self.request.query_params.get('date')
         start = self.request.query_params.get('start')
         end = self.request.query_params.get('end')
@@ -284,7 +320,6 @@ class MeetingViewSet(
             if end:
                 queryset = queryset.filter(date__lte=datetime.strptime(end, '%Y-%m-%d').date())
         except ValueError:
-            from rest_framework.exceptions import ValidationError as APIValidationError
             raise APIValidationError({'date': 'Use YYYY-MM-DD for date filters.'})
         return queryset
 
@@ -293,12 +328,14 @@ class MeetingViewSet(
         if not _is_org_member(self.request.user, organization):
             raise APIPermissionDenied('You must be an active organization member to schedule a meeting.')
         meeting = serializer.save(created_by=self.request.user)
-        for participant in meeting.participants.exclude(pk=self.request.user.pk):
-            Notification.objects.create(
+        Notification.objects.bulk_create([
+            Notification(
                 user=participant, title='New Meeting Scheduled',
                 message=f'{meeting.title} is scheduled for {meeting.date} at {meeting.time}',
                 link='/meetings/',
             )
+            for participant in meeting.participants.exclude(pk=self.request.user.pk)
+        ])
 
     def perform_update(self, serializer):
         meeting = self.get_object()
@@ -312,12 +349,14 @@ class MeetingViewSet(
         ):
             raise APIPermissionDenied('Only the meeting creator or admins of both organizations can edit this meeting.')
         updated = serializer.save()
-        for participant in updated.participants.exclude(pk=self.request.user.pk):
-            Notification.objects.create(
+        Notification.objects.bulk_create([
+            Notification(
                 user=participant, title='Meeting Rescheduled',
                 message=f'{updated.title} was updated for {updated.date} at {updated.time}',
                 link='/meetings/',
             )
+            for participant in updated.participants.exclude(pk=self.request.user.pk)
+        ])
 
     @action(detail=True, methods=('post',))
     def cancel(self, request, pk=None):
@@ -326,12 +365,14 @@ class MeetingViewSet(
             raise APIPermissionDenied('Only a meeting participant can cancel this meeting.')
         meeting.status = 'cancelled'
         meeting.save(update_fields=('status',))
-        for participant in meeting.participants.exclude(pk=request.user.pk):
-            Notification.objects.create(
+        Notification.objects.bulk_create([
+            Notification(
                 user=participant, title='Meeting Cancelled',
                 message=f'{meeting.title} scheduled for {meeting.date} was cancelled',
                 link='/meetings/',
             )
+            for participant in meeting.participants.exclude(pk=request.user.pk)
+        ])
         return Response(self.get_serializer(meeting).data)
 
 
@@ -351,14 +392,23 @@ class LeadViewSet(
     http_method_names = ('get', 'post', 'put', 'patch', 'head', 'options')
 
     def get_queryset(self):
-        queryset = Lead.objects.filter(
-            organization__in=accessible_organizations(self.request.user),
-        ).select_related('organization', 'owner', 'assigned_to')
+        orgs = accessible_organizations(self.request.user)
+        queryset = Lead.objects.filter(organization__in=orgs).select_related('organization', 'owner', 'assigned_to')
+        if not self.request.user.is_superuser:
+            queryset = queryset.filter(
+                Q(owner=self.request.user)
+                | Q(assigned_to=self.request.user)
+                | Q(
+                    organization__memberships__user=self.request.user,
+                    organization__memberships__is_active=True,
+                    organization__memberships__role__in=('admin', 'leader'),
+                )
+            ).distinct()
         state = self.request.query_params.get('status')
         if state:
             queryset = queryset.filter(status=state)
-        organization_id = self.request.query_params.get('organization')
-        if organization_id:
+        organization_id = _parse_int_param(self.request.query_params.get('organization'), 'organization')
+        if organization_id is not None:
             queryset = queryset.filter(organization_id=organization_id)
         return queryset
 
@@ -395,8 +445,8 @@ class EventViewSet(
         queryset = Event.objects.filter(
             organization__in=accessible_organizations(self.request.user),
         ).select_related('organization', 'created_by')
-        organization_id = self.request.query_params.get('organization')
-        if organization_id:
+        organization_id = _parse_int_param(self.request.query_params.get('organization'), 'organization')
+        if organization_id is not None:
             queryset = queryset.filter(organization_id=organization_id)
         return queryset
 
@@ -405,13 +455,15 @@ class EventViewSet(
         if not _is_org_member(self.request.user, organization):
             raise APIPermissionDenied('You must be an active organization member to create an event.')
         event = serializer.save(created_by=self.request.user)
-        for membership in organization.memberships.filter(is_active=True).select_related('user'):
-            if membership.user_id != self.request.user.pk:
-                Notification.objects.create(
-                    user=membership.user, title='Organization Event Created',
-                    message=f'{event.title} is scheduled for {event.date}',
-                    link=f'/events/{event.pk}/',
-                )
+        Notification.objects.bulk_create([
+            Notification(
+                user=membership.user, title='Organization Event Created',
+                message=f'{event.title} is scheduled for {event.date}',
+                link=f'/events/{event.pk}/',
+            )
+            for membership in organization.memberships.filter(is_active=True).select_related('user')
+            if membership.user_id != self.request.user.pk
+        ])
 
     def perform_update(self, serializer):
         event = self.get_object()
@@ -438,8 +490,11 @@ class VisitorViewSet(
         queryset = Visitor.objects.filter(
             event__organization__in=accessible_organizations(self.request.user),
         ).select_related('event', 'business_category')
-        event_id = self.request.query_params.get('event')
-        if event_id:
+        organization_id = _parse_int_param(self.request.query_params.get('organization'), 'organization')
+        if organization_id is not None:
+            queryset = queryset.filter(event__organization_id=organization_id)
+        event_id = _parse_int_param(self.request.query_params.get('event'), 'event')
+        if event_id is not None:
             queryset = queryset.filter(event_id=event_id)
         follow_up_status = self.request.query_params.get('status')
         if follow_up_status:
@@ -494,14 +549,31 @@ class ReportSummaryAPIView(APIView):
 
     def get(self, request):
         organizations = accessible_organizations(request.user)
+        organization_id = _parse_int_param(request.query_params.get('organization'), 'organization')
+        if organization_id is not None:
+            organizations = organizations.filter(pk=organization_id)
+        period = request.query_params.get('period')
         referrals = Referral.objects.filter(organization__in=organizations)
         leads = Lead.objects.filter(organization__in=organizations)
+        is_manager = (
+            request.user.is_superuser
+            or getattr(getattr(request.user, 'profile', None), 'role', '') == 'super_admin'
+            or OrganizationMembership.objects.filter(
+                user=request.user, organization__in=organizations, is_active=True, role__in=('admin', 'leader'),
+            ).exists()
+        )
+        if not is_manager:
+            referrals = referrals.filter(
+                Q(sender=request.user) | Q(recipient=request.user) | Q(assigned_member=request.user)
+            ).distinct()
+            leads = leads.filter(Q(owner=request.user) | Q(assigned_to=request.user)).distinct()
+
         today = timezone.localdate()
         total_referrals = referrals.count()
         total_leads = leads.count()
         converted = referrals.filter(status='converted').count()
         won = leads.filter(status='won').count()
-        return Response({
+        data = {
             'organizations': organizations.count(),
             'active_organizations': organizations.filter(is_active=True).count(),
             'members': MemberProfile.objects.filter(organization__in=organizations).count(),
@@ -518,7 +590,10 @@ class ReportSummaryAPIView(APIView):
             'won_leads': won,
             'lead_conversion_rate': round(won * 100 / total_leads, 1) if total_leads else 0,
             'won_revenue': leads.filter(status='won').aggregate(total=Sum('value'))['total'] or 0,
-        })
+        }
+        if period in ('6m', '12m', 'lifetime'):
+            data['dashboard'] = build_dashboard_payload(request.user, period)
+        return Response(data)
 
 
 class AIConversationViewSet(viewsets.ReadOnlyModelViewSet):
@@ -584,4 +659,97 @@ class AIChatAPIView(APIView):
             'data': data,
             'action_type': action_type,
             'status': action_status,
+        })
+
+
+class DashboardAPIView(APIView):
+    permission_classes = (IsAuthenticated,)
+
+    def get(self, request):
+        period = request.query_params.get('period', '6m')
+        payload = build_dashboard_payload(request.user, period)
+        return Response({
+            'period': payload['period'],
+            'period_label': payload['period_label'],
+            'role': payload['scope']['role_key'],
+            'role_label': payload['scope']['role_label'],
+            'metrics': payload['metrics'],
+            'stats': payload['stats'],
+            'chart': payload['chart'],
+            'profile_optimization': payload['profile_optimization'],
+        })
+
+
+class MemberAvailabilityAPIView(APIView):
+    permission_classes = (IsAuthenticated,)
+
+    def get(self, request):
+        orgs = accessible_organizations(request.user)
+        slots = MemberAvailability.objects.filter(
+            member__organization__in=orgs,
+        ).select_related('member__user', 'member__organization').order_by('-date', 'start_time')[:50]
+        return Response({
+            'results': [
+                {
+                    'id': s.pk,
+                    'member_id': s.member_id,
+                    'member_name': s.member.user.get_full_name() or s.member.user.username,
+                    'organization': s.member.organization.name,
+                    'date': s.date.isoformat(),
+                    'start_time': s.start_time.strftime('%H:%M'),
+                    'end_time': s.end_time.strftime('%H:%M'),
+                    'status': s.status,
+                    'notes': s.notes,
+                }
+                for s in slots
+            ]
+        })
+
+
+class ClosedBusinessAPIView(APIView):
+    permission_classes = (IsAuthenticated,)
+
+    def get(self, request):
+        orgs = accessible_organizations(request.user)
+        qs = ClosedBusinessRecord.objects.filter(organization__in=orgs).select_related(
+            'organization', 'beneficiary', 'recorded_by',
+        ).order_by('-closed_date')[:50]
+        return Response({
+            'results': [
+                {
+                    'id': r.pk,
+                    'organization': r.organization.name,
+                    'beneficiary': r.beneficiary.get_full_name() or r.beneficiary.username,
+                    'recorded_by': r.recorded_by.get_full_name() or r.recorded_by.username,
+                    'amount': float(r.amount),
+                    'currency': r.currency,
+                    'status': r.status,
+                    'closed_date': r.closed_date.isoformat(),
+                }
+                for r in qs
+            ]
+        })
+
+
+class LearningCreditAPIView(APIView):
+    permission_classes = (IsAuthenticated,)
+
+    def get(self, request):
+        orgs = accessible_organizations(request.user)
+        qs = LearningCredit.objects.filter(organization__in=orgs).select_related(
+            'organization', 'member__user',
+        ).order_by('-activity_date')[:50]
+        return Response({
+            'results': [
+                {
+                    'id': c.pk,
+                    'organization': c.organization.name,
+                    'member': c.member.user.get_full_name() or c.member.user.username,
+                    'title': c.title,
+                    'credits': float(c.credits),
+                    'status': c.status,
+                    'activity_date': c.activity_date.isoformat(),
+                }
+                for c in qs
+            ]
         })

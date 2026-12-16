@@ -1,5 +1,5 @@
 {% extends 'base/auth_base.html' %}
-{% block title %}Create account | BIZNEX{% endblock %}
+{% block title %}Create account | {{ brand.title }}{% endblock %}
 {% block auth_card_width %}max-w-[480px]{% endblock %}
 {% block auth_right %}
   <div id="authExperience" data-auth-mode="{{ auth_mode|default:'register' }}">

@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% block title %}Chapter Report | BIZNEX{% endblock %}
+{% block title %}Chapter Report | {{ brand.title }}{% endblock %}
 {% block content %}
 <div class="page-heading"><div><span class="dashboard-eyebrow">Reports · Chapter</span><h1>Chapter report</h1><p>Organization-scoped performance and participation metrics.</p></div><a class="btn btn-light" href="{% url 'chapter_overview' %}{% if organization %}?organization={{ organization.pk }}{% endif %}"><i class="bi bi-arrow-left me-1"></i>Chapter overview</a></div>
 {% if organization %}

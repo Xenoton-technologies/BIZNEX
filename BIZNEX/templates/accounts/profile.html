@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% block title %}Profile | BIZNEX{% endblock %}
+{% block title %}Profile | {{ brand.title }}{% endblock %}
 {% block content %}
 <div class="profile-edit-page">
   <div class="page-heading">
@@ -7,6 +7,10 @@
       <span class="dashboard-eyebrow">Account settings</span>
       <h1>My profile</h1>
       <p>Update your personal details, privacy, and appearance.</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+      <a class="btn btn-light" href="{% url 'member_availability' %}"><i class="bi bi-calendar-check me-1" aria-hidden="true"></i>My availability</a>
+      <a class="btn btn-outline-secondary" href="{% url 'password_change' %}"><i class="bi bi-shield-lock me-1" aria-hidden="true"></i>Change password</a>
     </div>
   </div>
   <form method="post" class="panel profile-edit-card" id="profileForm">
@@ -16,7 +20,7 @@
         <span class="profile-section-icon"><i class="bi bi-person-vcard" aria-hidden="true"></i></span>
         <div>
           <h2 id="personalDetailsHeading">Personal details</h2>
-          <p>Manage how you are identified across BIZNEX.</p>
+          <p>Manage how you are identified across {{ brand.name }}.</p>
         </div>
       </div>
       <div class="profile-fields-grid">
@@ -72,7 +76,7 @@
         <span class="profile-section-icon"><i class="bi bi-palette" aria-hidden="true"></i></span>
         <div>
           <h2 id="appearanceHeading">Appearance</h2>
-          <p>Choose how BIZNEX looks for your account.</p>
+          <p>Choose how {{ brand.name }} looks for your account.</p>
         </div>
       </div>
       <div class="profile-fields-grid">
@@ -88,7 +92,7 @@
         <div class="profile-field">
           <label class="tw-label" for="accent">Accent palette</label>
           <select class="tw-input" id="accent" name="accent">
-            <option value="ocean" {% if profile.accent == 'ocean' %}selected{% endif %}>Ocean Blue</option>
+            <option value="ocean" {% if profile.accent == 'ocean' %}selected{% endif %}>BMC Forest Green</option>
             <option value="indigo" {% if profile.accent == 'indigo' %}selected{% endif %}>Soft Indigo</option>
             <option value="sky" {% if profile.accent == 'sky' %}selected{% endif %}>Sky Blue</option>
             <option value="lavender" {% if profile.accent == 'lavender' %}selected{% endif %}>Lavender</option>

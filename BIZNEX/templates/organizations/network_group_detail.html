@@ -1,8 +1,101 @@
 {% extends 'base.html' %}
-{% block title %}{{ group.name }} | Network Groups{% endblock %}
+{% block title %}{{ group.name }} | {{ brand.title }}{% endblock %}
 {% block content %}
-<div class="page-heading"><div><span class="dashboard-eyebrow"><a href="{% url 'network_group_list' %}">Network groups</a> · {{ group.organization.name }}</span><h1>{{ group.name }}</h1><p>{{ group.description|default:'A focused circle for chapter collaboration.' }}</p></div><a class="btn btn-light" href="{% url 'network_group_list' %}"><i class="bi bi-arrow-left me-1"></i>All groups</a></div>
-<div class="row g-3"><div class="col-lg-8"><section class="panel"><div class="panel-heading-row"><h2 class="panel-title mb-0">Group members</h2><span class="badge text-bg-light">{{ group.members.count }} members</span></div><div class="row g-3 mt-1">
-{% for member in group.members.all %}<div class="col-md-6"><div class="network-person-card"><span class="network-person-avatar">{{ member.first_name|first|default:member.username|first|upper }}</span><div><strong>{{ member.get_full_name|default:member.username }}</strong><small>Chapter member</small></div></div></div>{% empty %}<p class="text-muted">This group has no members assigned yet.</p>{% endfor %}
-</div></section></div><div class="col-lg-4"><section class="panel"><span class="dashboard-eyebrow">Group details</span><p class="mb-1"><strong>Chapter</strong></p><p class="text-muted">{{ group.organization.name }}</p><p class="mb-1"><strong>Created by</strong></p><p class="text-muted">{{ group.created_by.get_full_name|default:group.created_by.username }}</p><p class="mb-0"><strong>Created</strong><br><span class="text-muted">{{ group.created_at|date:'M j, Y' }}</span></p>{% if can_manage %}<form method="post" action="{% url 'network_group_delete' group.pk %}" class="mt-4" data-confirm="Delete this group and its membership list?">{% csrf_token %}<button class="btn btn-outline-danger w-100" type="submit"><i class="bi bi-trash me-1"></i>Delete group</button></form>{% endif %}</section></div></div>
+<div class="page-heading">
+  <div>
+    <span class="dashboard-eyebrow"><a href="{% url 'network_group_list' %}">Network groups</a> · {{ group.organization.name }}</span>
+    <h1>{{ group.name }}</h1>
+    <p>{{ group.description|default:'A focused circle for chapter collaboration.' }}</p>
+  </div>
+  <a class="btn btn-light" href="{% url 'network_group_list' %}"><i class="bi bi-arrow-left me-1"></i>All groups</a>
+</div>
+<div class="row g-3">
+  <div class="col-lg-8">
+    <section class="panel mb-3">
+      <div class="panel-heading-row">
+        <h2 class="panel-title mb-0">Community Feed</h2>
+        <span class="badge text-bg-light">{{ posts|length }} posts</span>
+      </div>
+      {% if is_group_member %}
+        <form method="post" class="mb-4">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="create_post">
+          <textarea name="body" class="form-control mb-2" rows="2" maxlength="3000" placeholder="Share an announcement, request, or win with {{ group.name }}..." required></textarea>
+          <button type="submit" class="btn btn-primary btn-sm"><i class="bi bi-send me-1"></i>Post to Group</button>
+        </form>
+      {% endif %}
+
+      {% for post in posts %}
+        <article class="border-top pt-3 mt-3">
+          <div class="d-flex justify-content-between align-items-start gap-2">
+            <div>
+              <strong>{{ post.author.get_full_name|default:post.author.username }}</strong>
+              <span class="small text-muted ms-2">{{ post.created_at|date:"M d, Y · H:i" }}</span>
+            </div>
+            {% if is_group_member %}
+              <form method="post" class="d-inline">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="toggle_like">
+                <input type="hidden" name="post_id" value="{{ post.pk }}">
+                <button type="submit" class="btn btn-sm btn-light">
+                  <i class="bi bi-hand-thumbs-up me-1"></i>{{ post.liked_by.count }}
+                </button>
+              </form>
+            {% endif %}
+          </div>
+          <p class="mt-2 mb-2">{{ post.body }}</p>
+          <div class="ps-3 border-start">
+            {% for comment in post.comments.all %}
+              <div class="small py-1">
+                <strong>{{ comment.author.get_full_name|default:comment.author.username }}:</strong>
+                <span>{{ comment.body }}</span>
+              </div>
+            {% endfor %}
+            {% if is_group_member %}
+              <form method="post" class="d-flex gap-2 mt-2">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="add_comment">
+                <input type="hidden" name="post_id" value="{{ post.pk }}">
+                <input type="text" name="body" class="form-control form-control-sm" maxlength="1500" placeholder="Write a comment..." required>
+                <button type="submit" class="btn btn-sm btn-light">Reply</button>
+              </form>
+            {% endif %}
+          </div>
+        </article>
+      {% empty %}
+        <p class="small text-muted mb-0">No community posts yet. Start the conversation.</p>
+      {% endfor %}
+    </section>
+
+    <section class="panel">
+      <div class="panel-heading-row"><h2 class="panel-title mb-0">Group members</h2><span class="badge text-bg-light">{{ group.members.count }} members</span></div>
+      <div class="row g-3 mt-1">
+        {% for member in group.members.all %}
+          <div class="col-md-6">
+            <div class="network-person-card">
+              <span class="network-person-avatar">{{ member.first_name|first|default:member.username|first|upper }}</span>
+              <div><strong>{{ member.get_full_name|default:member.username }}</strong><small>Chapter member</small></div>
+            </div>
+          </div>
+        {% empty %}
+          <p class="text-muted">This group has no members assigned yet.</p>
+        {% endfor %}
+      </div>
+    </section>
+  </div>
+  <div class="col-lg-4">
+    <section class="panel">
+      <span class="dashboard-eyebrow">Group details</span>
+      <p class="mb-1"><strong>Chapter</strong></p><p class="text-muted">{{ group.organization.name }}</p>
+      <p class="mb-1"><strong>Created by</strong></p><p class="text-muted">{{ group.created_by.get_full_name|default:group.created_by.username }}</p>
+      <p class="mb-0"><strong>Created</strong><br><span class="text-muted">{{ group.created_at|date:'M j, Y' }}</span></p>
+      {% if can_manage %}
+        <form method="post" action="{% url 'network_group_delete' group.pk %}" class="mt-4" data-confirm="Delete this group and its membership list?">
+          {% csrf_token %}
+          <button class="btn btn-outline-danger w-100" type="submit"><i class="bi bi-trash me-1"></i>Delete group</button>
+        </form>
+      {% endif %}
+    </section>
+  </div>
+</div>
 {% endblock %}

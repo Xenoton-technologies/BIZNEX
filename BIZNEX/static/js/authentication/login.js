@@ -5,12 +5,12 @@
 
   var LEGAL_COPY = {
     terms: {
-      title: 'BIZNEX Terms of Use',
-      body: 'Access to BIZNEX workspaces is restricted to authorized organization members and administrators. Member profiles, referral records, and meeting schedules must be used solely for legitimate business networking in compliance with your organization policies.',
+      title: 'BMC Terms of Use',
+      body: 'Access to BMC (Business Master Communion) workspaces is restricted to authorized organization members and administrators. Member profiles, referral records, and meeting schedules must be used solely for legitimate business networking in compliance with your organization policies.',
     },
     privacy: {
-      title: 'BIZNEX Privacy Policy',
-      body: 'BIZNEX isolates organization data by membership and role. Contact visibility is controlled by your profile sharing preferences, and authentication sessions are protected via Django CSRF and HTTP-only session cookies.',
+      title: 'BMC Privacy Policy',
+      body: 'BMC isolates organization data by membership and role. Contact visibility is controlled by your profile sharing preferences, and authentication sessions are protected via Django CSRF and HTTP-only session cookies.',
     },
   };
 
@@ -27,7 +27,9 @@
       $('#loginPanel').toggleClass('hidden', isRegister);
       $('#registerPanel').toggleClass('hidden', !isRegister);
       $experience.attr('data-auth-mode', targetMode);
-      document.title = isRegister ? 'Create account | BIZNEX' : 'Sign in | BIZNEX';
+      document.title = isRegister
+        ? 'Create account | BMC – Business Master Communion'
+        : 'Sign in | BMC – Business Master Communion';
     });
   }
 
@@ -53,6 +55,12 @@
         $modal.addClass('hidden').removeClass('flex');
       }
     });
+
+    $(document).on('keydown', function (event) {
+      if (event.key === 'Escape' && !$modal.hasClass('hidden')) {
+        $modal.addClass('hidden').removeClass('flex');
+      }
+    });
   }
 
   function bindLoginForm() {
@@ -63,6 +71,8 @@
 
     $form.on('submit', function (event) {
       event.preventDefault();
+      if ($form.data('submitting')) return;
+
       Biznex.Notification.clearAlert('#loginAlert');
 
       if (!Biznex.AuthValidation.validateLoginForm($form)) {
@@ -74,9 +84,11 @@
       Biznex.Http.postForm($form.attr('action'), $form[0], {
         fallbackError: 'Unable to sign in. Please check your credentials and try again.',
         onStart: function () {
+          $form.data('submitting', true);
           Biznex.FormUtils.setButtonLoading($submitBtn, true);
         },
         onFinish: function () {
+          $form.data('submitting', false);
           Biznex.FormUtils.setButtonLoading($submitBtn, false);
         },
       })
@@ -137,7 +149,12 @@
     if (!$form.length) return;
 
     Biznex.AuthValidation.bindLiveClear($form);
-    $form.on('submit', function () {
+    $form.on('submit', function (event) {
+      Biznex.Notification.clearAlert('#resetConfirmAlert');
+      if (!Biznex.AuthValidation.validateResetConfirmForm($form)) {
+        event.preventDefault();
+        return;
+      }
       Biznex.FormUtils.setButtonLoading($('#resetConfirmSubmit'), true);
     });
   }

@@ -1,39 +1,95 @@
-from django.shortcuts import render
-
-# Create your views here.
-from django.contrib.auth.decorators import login_required
-from django.shortcuts import render, redirect, get_object_or_404
 from django import forms
 from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.contrib.auth.models import User
+from django.core.exceptions import PermissionDenied
+from django.core.paginator import Paginator
 from django.db.models import Q
+from django.shortcuts import get_object_or_404, redirect, render
+
+from apps.organizations.models import OrganizationMembership
+from apps.organizations.utils import (
+    accessible_organizations,
+    get_authorized_organization,
+    is_organization_manager,
+)
 from .models import Lead, LeadActivity
-from apps.organizations.utils import accessible_organizations, get_authorized_organization
 
 
 class LeadForm(forms.ModelForm):
     class Meta:
         model = Lead
-        fields = ['organization','assigned_to','name','company','email','phone','source','value','status','follow_up','notes']
+        fields = ['organization', 'assigned_to', 'name', 'company', 'email', 'phone', 'source', 'value', 'status', 'follow_up', 'notes']
+        widgets = {
+            'follow_up': forms.DateInput(format='%Y-%m-%d', attrs={'type': 'date'}),
+        }
+
+    def __init__(self, *args, organizations=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        if organizations is not None:
+            self.fields['organization'].queryset = organizations
+            self.fields['assigned_to'].queryset = User.objects.filter(
+                organization_memberships__organization__in=organizations,
+                organization_memberships__is_active=True,
+            ).distinct().order_by('first_name', 'last_name', 'username')
+
+    def clean(self):
+        cleaned = super().clean()
+        organization = cleaned.get('organization')
+        assigned_to = cleaned.get('assigned_to')
+        if organization and assigned_to:
+            if not OrganizationMembership.objects.filter(
+                organization=organization, user=assigned_to, is_active=True,
+            ).exists():
+                self.add_error('assigned_to', 'Assigned member must belong to the selected organization.')
+        return cleaned
+
+
+def _authorized_leads_queryset(user, organizations):
+    leads = Lead.objects.filter(organization__in=organizations).select_related('organization', 'owner', 'assigned_to')
+    if user.is_superuser:
+        return leads.distinct()
+    return leads.filter(
+        Q(owner=user)
+        | Q(assigned_to=user)
+        | Q(
+            organization__memberships__role__in=('admin', 'leader'),
+            organization__memberships__user=user,
+            organization__memberships__is_active=True,
+        )
+    ).distinct()
 
 
 @login_required
 def lead_list(request):
     organizations = accessible_organizations(request.user)
-    leads = Lead.objects.filter(organization__in=organizations).filter(Q(owner=request.user) | Q(assigned_to=request.user) | Q(organization__memberships__role='admin', organization__memberships__user=request.user)).distinct()
+    leads = _authorized_leads_queryset(request.user, organizations)
     status = request.GET.get('status')
-    query = request.GET.get('q','').strip()
+    query = request.GET.get('q', '').strip()
     if status:
         leads = leads.filter(status=status)
     if query:
         leads = leads.filter(Q(name__icontains=query) | Q(company__icontains=query))
-    return render(request, 'crm/list.html', {'leads': leads, 'stages': Lead.STAGES})
+    paginator = Paginator(leads, 30)
+    page_obj = paginator.get_page(request.GET.get('page'))
+    return render(request, 'crm/list.html', {
+        'leads': page_obj,
+        'page_obj': page_obj,
+        'stages': Lead.STAGES,
+    })
 
 
 @login_required
 def lead_create(request):
     organizations = accessible_organizations(request.user)
-    form = LeadForm(request.POST or None)
-    form.fields['organization'].queryset = organizations
+    initial = {}
+    if request.method == 'GET':
+        for key in ('name', 'email', 'phone', 'source', 'notes'):
+            if request.GET.get(key):
+                initial[key] = request.GET.get(key)
+        if request.GET.get('organization'):
+            initial['organization'] = request.GET.get('organization')
+    form = LeadForm(request.POST or None, initial=initial, organizations=organizations)
     if request.method == 'POST' and form.is_valid():
         lead = form.save(commit=False)
         get_authorized_organization(request.user, lead.organization_id)
@@ -48,12 +104,30 @@ def lead_create(request):
 @login_required
 def lead_detail(request, pk):
     organizations = accessible_organizations(request.user)
-    lead = get_object_or_404(Lead, pk=pk, organization__in=organizations)
+    lead = get_object_or_404(
+        Lead.objects.select_related('organization', 'owner', 'assigned_to'),
+        pk=pk,
+        organization__in=organizations,
+    )
+    can_access = (
+        request.user.pk in (lead.owner_id, lead.assigned_to_id)
+        or is_organization_manager(request.user, lead.organization)
+    )
+    if not can_access:
+        raise PermissionDenied
+
     if request.method == 'POST':
         status = request.POST.get('status')
+        note = request.POST.get('note', '').strip()
         if status in dict(Lead.STAGES):
             lead.status = status
-            lead.save()
-            LeadActivity.objects.create(lead=lead, actor=request.user, activity=f'Stage changed to {status}')
+            lead.save(update_fields=['status', 'updated_at'])
+            LeadActivity.objects.create(
+                lead=lead,
+                actor=request.user,
+                activity=f'Stage changed to {lead.get_status_display()}',
+                note=note,
+            )
             messages.success(request, 'Lead updated.')
+            return redirect('lead_detail', pk=lead.pk)
     return render(request, 'crm/detail.html', {'lead': lead})

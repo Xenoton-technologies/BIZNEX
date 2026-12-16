@@ -10,11 +10,11 @@ from django.utils import timezone
 from apps.crm.models import Lead
 from apps.events.models import Event, Visitor
 from apps.meetings.models import Meeting
-from apps.members.models import MemberProfile
+from apps.members.models import LearningCredit, MemberProfile
 from apps.notifications.models import Notification
 from apps.organizations.models import BusinessProfile, Organization, OrganizationMembership
 from apps.organizations.utils import accessible_organizations
-from apps.referrals.models import Referral
+from apps.referrals.models import ClosedBusinessRecord, Referral
 
 VALID_PERIODS = {
     '6m': 'Last 6 Months',
@@ -115,7 +115,7 @@ def _resolve_dashboard_scope(user):
 
 
 def _calculate_profile_optimization(user, organizations):
-    """Compute real profile completion percentage from existing BIZNEX models."""
+    """Compute real profile completion percentage from existing BMC models."""
     profile = getattr(user, 'profile', None)
     member_profile = MemberProfile.objects.filter(
         user=user, organization__in=organizations,
@@ -252,6 +252,20 @@ def build_dashboard_payload(user, raw_period='6m'):
     won_leads_period = leads_period.filter(status='won')
     won_revenue = won_leads_period.aggregate(total=Coalesce(Sum('value'), Decimal('0.00')))['total'] or Decimal('0.00')
 
+    closed_qs = ClosedBusinessRecord.objects.filter(organization__in=organizations, status='approved')
+    ceus_qs = LearningCredit.objects.filter(organization__in=organizations, status='approved')
+    if not scope['is_org_wide']:
+        closed_qs = closed_qs.filter(Q(recorded_by=user) | Q(beneficiary=user)).distinct()
+        ceus_qs = ceus_qs.filter(member__user=user)
+    if start_dt:
+        closed_qs = closed_qs.filter(closed_date__gte=start_date, closed_date__lt=period_end_date)
+        ceus_qs = ceus_qs.filter(activity_date__gte=start_date, activity_date__lt=period_end_date)
+    tyfcb_total = closed_qs.aggregate(total=Coalesce(Sum('amount'), Decimal('0.00')))['total'] or Decimal('0.00')
+    ceus_total = ceus_qs.aggregate(total=Coalesce(Sum('credits'), Decimal('0.00')))['total'] or Decimal('0.00')
+    configured_currency = (
+        organizations.exclude(currency_code='').values_list('currency_code', flat=True).first() or ''
+    )
+
     referrals_given_count = referrals_given.count()
     referrals_received_count = referrals_received.count()
     pending_referrals_count = (
@@ -381,9 +395,9 @@ def build_dashboard_payload(user, raw_period='6m'):
     if django_settings.AI_DEMO_MODE:
         ai_recommendation_status = 'Demo mode is active; no live AI recommendations are being generated.'
     elif django_settings.AI_ENABLED and django_settings.AI_MODEL and django_settings.AI_API_KEY:
-        ai_recommendation_status = 'AI provider is configured. Ask BIZNEX AI for recommendations from your authorized records.'
+        ai_recommendation_status = 'AI provider is configured. Ask BMC AI for recommendations from your authorized records.'
     else:
-        ai_recommendation_status = 'Live AI is not configured yet. Dashboard analytics below use real BIZNEX records.'
+        ai_recommendation_status = 'Live AI is not configured yet. Dashboard analytics below use real BMC records.'
 
     # Preserve legacy flat stats keys for backward-compatible /api/dashboard-stats/ consumers
     legacy_stats = {
@@ -403,9 +417,10 @@ def build_dashboard_payload(user, raw_period='6m'):
 
     metrics = {
         'revenue_received': float(won_revenue),
-        'revenue_received_display': _format_decimal(won_revenue),
+        'revenue_received_display': f"{configured_currency} {_format_decimal(won_revenue)}".strip() if configured_currency else _format_decimal(won_revenue),
         'won_deals_count': won_deals_count,
-        'currency_configured': False,
+        'currency_configured': bool(configured_currency),
+        'currency_code': configured_currency,
         'referrals_received': referrals_received_count,
         'referrals_given': referrals_given_count,
         'pending_referrals': pending_count,
@@ -414,8 +429,12 @@ def build_dashboard_payload(user, raw_period='6m'):
         'visitors': visitors_count,
         'one_to_one_meetings': meetings_count,
         'meetings_completed': meetings_completed_count,
-        'tyfcb_supported': False,
-        'ceus_supported': False,
+        'tyfcb_supported': True,
+        'tyfcb_given': float(tyfcb_total),
+        'tyfcb_given_display': f"{configured_currency} {_format_decimal(tyfcb_total)}".strip() if configured_currency else _format_decimal(tyfcb_total),
+        'ceus_supported': True,
+        'ceus_total': float(ceus_total),
+        'ceus_display': _format_decimal(ceus_total),
         'leads_count': leads_count,
         'organizations': org_count,
         'active_members': active_member_count,

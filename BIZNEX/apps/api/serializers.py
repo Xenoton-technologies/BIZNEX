@@ -6,11 +6,11 @@ from apps.ai_assistant.models import AIConversation, AIMessage
 from apps.crm.models import Lead
 from apps.events.models import Event, Visitor
 from apps.meetings.models import Meeting
-from apps.members.models import MemberProfile
+from apps.members.models import LearningCredit, MemberAvailability, MemberProfile
 from apps.notifications.models import Notification
 from apps.organizations.models import BusinessCategory, Organization, OrganizationMembership
 from apps.organizations.utils import accessible_organizations
-from apps.referrals.models import Referral, ReferralStatusHistory
+from apps.referrals.models import ClosedBusinessRecord, Referral, ReferralStatusHistory
 
 
 class ProfileSerializer(serializers.ModelSerializer):
@@ -197,7 +197,7 @@ class MeetingSerializer(serializers.ModelSerializer):
         model = Meeting
         fields = (
             'id', 'organization', 'organization_name', 'title', 'date', 'time',
-            'end_time', 'location', 'participants', 'notes', 'status',
+            'end_time', 'location', 'participants', 'notes', 'action_items', 'status',
             'created_by_name', 'meeting_type', 'reminder_minutes', 'timezone',
             'created_at',
         )
@@ -217,21 +217,36 @@ class MeetingSerializer(serializers.ModelSerializer):
         provided_end = attrs.get('end_time', getattr(self.instance, 'end_time', None))
         end = provided_end or start
         participants = attrs.get('participants', list(self.instance.participants.all()) if self.instance else [])
-        if organization:
-            invalid = [user.pk for user in participants if not OrganizationMembership.objects.filter(
-                organization=organization, user=user, is_active=True,
-            ).exists()]
-            if invalid:
+        participant_ids = [user.pk for user in participants]
+        if organization and participant_ids:
+            active_ids = set(
+                OrganizationMembership.objects.filter(
+                    organization=organization, user_id__in=participant_ids, is_active=True,
+                ).values_list('user_id', flat=True)
+            )
+            if set(participant_ids) - active_ids:
                 raise serializers.ValidationError({'participants': 'All participants must be active members of this organization.'})
         if date and start and provided_end and provided_end <= start:
             raise serializers.ValidationError({'end_time': 'Meeting end time must be later than its start time.'})
         if organization and date and start and end:
+            request = self.context.get('request')
+            creator_id = getattr(self.instance, 'created_by_id', None) or (request.user.pk if request and request.user.is_authenticated else None)
+            check_user_ids = set(participant_ids)
+            if creator_id:
+                check_user_ids.add(creator_id)
+            from django.db.models import Q
             conflicts = Meeting.objects.filter(
                 organization=organization, date=date, status='scheduled',
-            ).exclude(pk=self.instance.pk if self.instance else None)
+            )
+            if check_user_ids:
+                conflicts = conflicts.filter(
+                    Q(created_by_id__in=check_user_ids) | Q(participants__id__in=check_user_ids)
+                ).distinct()
+            if self.instance:
+                conflicts = conflicts.exclude(pk=self.instance.pk)
             for existing in conflicts:
                 existing_end = existing.end_time or existing.time
-                if start < existing_end and end > existing.time:
+                if start == existing.time or (start < existing_end and end > existing.time):
                     raise serializers.ValidationError({'time': 'This meeting conflicts with an existing calendar event.'})
         return attrs
 
@@ -268,10 +283,10 @@ class VisitorSerializer(serializers.ModelSerializer):
         model = Visitor
         fields = (
             'id', 'event', 'event_title', 'name', 'email', 'phone',
-            'business_category', 'business_category_name', 'attended',
-            'follow_up_status', 'created_at',
+            'business_category', 'business_category_name', 'confirmation_status', 'attended',
+            'follow_up_status', 'converted_lead', 'created_at',
         )
-        read_only_fields = ('id', 'event_title', 'business_category_name', 'created_at')
+        read_only_fields = ('id', 'event_title', 'business_category_name', 'converted_lead', 'created_at')
 
     def get_fields(self):
         fields = super().get_fields()

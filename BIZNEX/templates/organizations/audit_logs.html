@@ -1,0 +1,33 @@
+{% extends 'base.html' %}
+{% block title %}Organization Audit Logs | {{ brand.title }}{% endblock %}
+{% block content %}
+<div class="page-heading mb-4">
+  <div>
+    <h1>Organization Audit History</h1>
+    <p>Recorded administrative, chapter, and compliance events across your managed {{ brand.name }} chapters.</p>
+  </div>
+  <a href="{% url 'organization_list' %}" class="btn btn-light"><i class="bi bi-arrow-left me-1"></i>Back to Organizations</a>
+</div>
+
+<div class="panel table-responsive">
+  {% if logs %}
+    <table class="table align-middle">
+      <thead><tr><th>Timestamp</th><th>Chapter</th><th>Actor</th><th>Action</th><th>Details</th></tr></thead>
+      <tbody>
+        {% for entry in logs %}
+          <tr>
+            <td class="small text-muted">{{ entry.created_at|date:"M d, Y H:i" }}</td>
+            <td>{{ entry.organization.name|default:'Platform' }}</td>
+            <td>{{ entry.actor.get_full_name|default:entry.actor.username|default:'System' }}</td>
+            <td><strong>{{ entry.action }}</strong></td>
+            <td class="small">{{ entry.details|default:'—' }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% include 'components/common/pagination.html' with page_obj=page_obj %}
+  {% else %}
+    {% include 'components/common/empty_state.html' with icon='bi-shield-check' title='No audit entries yet' message='Administrative actions in chapters you manage will appear here.' %}
+  {% endif %}
+</div>
+{% endblock %}

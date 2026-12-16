@@ -38,7 +38,14 @@ class NetworkGroupForm(forms.ModelForm):
     def clean(self):
         cleaned_data = super().clean()
         organization = cleaned_data.get('organization')
+        name = (cleaned_data.get('name') or '').strip()
         members = cleaned_data.get('members')
+        if organization and name:
+            dup = NetworkGroup.objects.filter(organization=organization, name__iexact=name)
+            if self.instance and self.instance.pk:
+                dup = dup.exclude(pk=self.instance.pk)
+            if dup.exists():
+                self.add_error('name', 'A group with this name already exists in this chapter.')
         if organization and members is not None:
             valid_user_ids = set(organization.memberships.filter(
                 is_active=True,

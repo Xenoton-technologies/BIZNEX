@@ -1,5 +1,8 @@
+import re
+
 from django.contrib.auth.models import User
-from django.test import Client, TestCase
+from django.core import mail
+from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 
 from apps.organizations.models import Organization, OrganizationMembership
@@ -28,7 +31,7 @@ class AuthenticationPresentationTests(TestCase):
     def test_auth_pages_show_both_account_switches_and_brand_stays_on_sign_in(self):
         response = self.client.get(reverse('login'))
 
-        self.assertContains(response, 'New to BIZNEX?')
+        self.assertContains(response, 'New to BMC?')
         self.assertContains(response, 'Create an account')
         self.assertContains(response, 'Already a member?')
         self.assertContains(response, 'Sign in')
@@ -149,6 +152,20 @@ class ReusableLoginArchitectureTests(TestCase):
         self.member.profile.role = 'employee'
         self.member.profile.save(update_fields=['role'])
 
+        self.chapter_leader = User.objects.create_user(
+            username='leader_test',
+            email='leader@biznex.local',
+            password='SecurePass123!',
+        )
+        self.chapter_leader.profile.role = 'chapter_leader'
+        self.chapter_leader.profile.save(update_fields=['role'])
+
+        self.business_owner = User.objects.create_user(
+            username='owner_test',
+            email='owner@biznex.local',
+            password='SecurePass123!',
+        )
+
         self.inactive_user = User.objects.create_user(
             username='inactive_test',
             email='inactive@biznex.local',
@@ -168,6 +185,12 @@ class ReusableLoginArchitectureTests(TestCase):
         OrganizationMembership.objects.create(
             organization=self.org, user=self.member, role='employee', is_active=True,
         )
+        OrganizationMembership.objects.create(
+            organization=self.org, user=self.chapter_leader, role='leader', is_active=True,
+        )
+        OrganizationMembership.objects.create(
+            organization=self.org, user=self.business_owner, role='owner', is_active=True,
+        )
 
     def test_login_page_renders_reusable_components_and_js_modules(self):
         response = self.client.get(reverse('login'))
@@ -181,7 +204,7 @@ class ReusableLoginArchitectureTests(TestCase):
         self.assertContains(response, 'Privacy Policy')
         self.assertContains(response, 'class="auth-overview-btn')
         self.assertContains(response, 'href="/" class="auth-overview-btn')
-        self.assertContains(response, 'design-system.css?v=11')
+        self.assertContains(response, 'design-system.css?v=12')
         self.assertContains(response, 'js/core/csrf.js')
         self.assertContains(response, 'js/core/http.js')
         self.assertContains(response, 'js/core/validation.js')
@@ -325,3 +348,154 @@ class ReusableLoginArchitectureTests(TestCase):
         )
         self.assertEqual(valid_csrf.status_code, 200)
         self.assertTrue(valid_csrf.json()['success'])
+
+    def test_case_sensitivity_whitespace_and_unknown_credentials(self):
+        # Wrong-case username must fail, matching Django's case-sensitive username contract
+        wrong_case = self.client.post(
+            reverse('login'),
+            {'username': 'MEMBER_TEST', 'password': 'SecurePass123!'},
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+        self.assertEqual(wrong_case.status_code, 400)
+        self.assertFalse(wrong_case.wsgi_request.user.is_authenticated)
+
+        # Unknown username and unknown email must fail
+        for identifier in ('missing_user', 'missing_user@biznex.local'):
+            resp = self.client.post(
+                reverse('login'),
+                {'username': identifier, 'password': 'SecurePass123!'},
+                HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+            )
+            self.assertEqual(resp.status_code, 400)
+            self.assertFalse(resp.wsgi_request.user.is_authenticated)
+
+        # Case-insensitive email and whitespace-trimmed username succeed
+        trimmed = self.client.post(
+            reverse('login'),
+            {'username': ' member_test ', 'password': 'SecurePass123!'},
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+        self.assertEqual(trimmed.status_code, 200)
+        self.assertTrue(trimmed.wsgi_request.user.is_authenticated)
+        self.client.logout()
+
+        upper_email = self.client.post(
+            reverse('login'),
+            {'username': 'Member@BIZNEX.LOCAL', 'password': 'SecurePass123!'},
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+        self.assertEqual(upper_email.status_code, 200)
+        self.assertTrue(upper_email.wsgi_request.user.is_authenticated)
+
+    def test_session_persistence_and_logout_invalidation(self):
+        login_resp = self.client.post(
+            reverse('login'),
+            {'username': 'member_test', 'password': 'SecurePass123!', 'remember': 'on'},
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+        self.assertEqual(login_resp.status_code, 200)
+        self.assertIn('_auth_user_id', self.client.session)
+
+        # Authenticated dashboard and notification count persist with active session
+        self.assertEqual(self.client.get(reverse('dashboard')).status_code, 200)
+        self.assertEqual(self.client.get(reverse('notification_count')).status_code, 200)
+
+        # Logout invalidates session and revokes access to protected routes
+        logout_resp = self.client.post(reverse('logout'))
+        self.assertRedirects(logout_resp, '/', fetch_redirect_response=False)
+        self.assertNotIn('_auth_user_id', self.client.session)
+        self.assertRedirects(
+            self.client.get(reverse('dashboard')),
+            f"{reverse('login')}?next={reverse('dashboard')}",
+            fetch_redirect_response=False,
+        )
+
+    def test_chapter_leader_and_business_owner_role_isolation(self):
+        leader_resp = self.client.post(
+            reverse('login'),
+            {'username': 'leader_test', 'password': 'SecurePass123!'},
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+        self.assertEqual(leader_resp.status_code, 200)
+        self.assertEqual(leader_resp.json()['role'], 'chapter_leader')
+        self.assertEqual(self.client.get(reverse('organization_detail', args=[self.org.pk])).status_code, 200)
+        self.assertEqual(self.client.get(reverse('organization_detail', args=[self.other_org.pk])).status_code, 403)
+        self.client.logout()
+
+        owner_resp = self.client.post(
+            reverse('login'),
+            {'username': 'owner_test', 'password': 'SecurePass123!'},
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+        self.assertEqual(owner_resp.status_code, 200)
+        self.assertEqual(owner_resp.json()['role'], 'business_owner')
+        self.assertEqual(self.client.get(reverse('organization_detail', args=[self.org.pk])).status_code, 200)
+        self.assertEqual(self.client.get(reverse('organization_detail', args=[self.other_org.pk])).status_code, 403)
+
+    @override_settings(EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend')
+    def test_full_password_reset_flow_and_invalid_token(self):
+        reset_resp = self.client.post(reverse('password_reset'), {'email': 'member@biznex.local'})
+        self.assertRedirects(reset_resp, reverse('password_reset_done'), fetch_redirect_response=False)
+        self.assertEqual(len(mail.outbox), 1)
+
+        match = re.search(r'(/auth/reset/[^\s]+)', mail.outbox[0].body)
+        self.assertIsNotNone(match)
+        reset_confirm_path = match.group(1)
+
+        confirm_get = self.client.get(reset_confirm_path, follow=True)
+        self.assertEqual(confirm_get.status_code, 200)
+        set_password_url = confirm_get.redirect_chain[-1][0]
+
+        confirm_post = self.client.post(set_password_url, {
+            'new_password1': 'UpdatedPass456!',
+            'new_password2': 'UpdatedPass456!',
+        })
+        self.assertRedirects(confirm_post, reverse('password_reset_complete'), fetch_redirect_response=False)
+
+        # Old password no longer works; new password authenticates
+        old_login = self.client.post(
+            reverse('login'),
+            {'username': 'member_test', 'password': 'SecurePass123!'},
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+        self.assertEqual(old_login.status_code, 400)
+
+        new_login = self.client.post(
+            reverse('login'),
+            {'username': 'member_test', 'password': 'UpdatedPass456!'},
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+        self.assertEqual(new_login.status_code, 200)
+        self.assertTrue(new_login.wsgi_request.user.is_authenticated)
+        self.client.logout()
+
+        # Invalid token renders expired/invalid link notice
+        invalid_resp = self.client.get(
+            reverse('password_reset_confirm', kwargs={'uidb64': 'MQ', 'token': 'invalid-token'}),
+        )
+        self.assertEqual(invalid_resp.status_code, 200)
+        self.assertContains(invalid_resp, 'invalid or has expired')
+
+    def test_registration_enforces_password_and_email_validation(self):
+        weak_resp = self.client.post(reverse('register'), {
+            'username': 'weakpw_user',
+            'email': 'weakpw@biznex.local',
+            'first_name': 'Weak',
+            'last_name': 'User',
+            'password': '123',
+            'password_confirm': '123',
+        })
+        self.assertEqual(weak_resp.status_code, 200)
+        self.assertFalse(User.objects.filter(username='weakpw_user').exists())
+
+        dup_email_resp = self.client.post(reverse('register'), {
+            'username': 'unique_user_99',
+            'email': 'MEMBER@biznex.local',
+            'first_name': 'Dup',
+            'last_name': 'Email',
+            'password': 'SecurePass123!',
+            'password_confirm': 'SecurePass123!',
+        })
+        self.assertEqual(dup_email_resp.status_code, 200)
+        self.assertContains(dup_email_resp, 'An account already uses this email address.')
+        self.assertFalse(User.objects.filter(username='unique_user_99').exists())

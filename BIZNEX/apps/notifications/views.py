@@ -1,25 +1,38 @@
-from django.shortcuts import render
-
-# Create your views here.
 from django.contrib.auth.decorators import login_required
-from django.shortcuts import render, redirect, get_object_or_404
+from django.core.paginator import Paginator
 from django.http import JsonResponse
+from django.shortcuts import get_object_or_404, redirect, render
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
+
 from .models import Notification
 
 
 @login_required
 def notification_list(request):
-    notifications = Notification.objects.filter(user=request.user)
-    return render(request, 'notifications/list.html', {'notifications': notifications})
+    notifications = Notification.objects.filter(user=request.user).order_by('-created_at')
+    paginator = Paginator(notifications, 25)
+    page_obj = paginator.get_page(request.GET.get('page'))
+    return render(request, 'notifications/list.html', {
+        'notifications': page_obj,
+        'page_obj': page_obj,
+    })
 
 
 @login_required
 def notification_read(request, pk):
     notification = get_object_or_404(Notification, pk=pk, user=request.user)
-    notification.is_read = True
-    notification.save()
-    return redirect(notification.link or 'notification_list')
+    if not notification.is_read:
+        notification.is_read = True
+        notification.save(update_fields=['is_read'])
+    target = notification.link or ''
+    if target and target.startswith('/') and url_has_allowed_host_and_scheme(
+        target,
+        allowed_hosts={request.get_host()},
+        require_https=request.is_secure(),
+    ):
+        return redirect(target)
+    return redirect('notification_list')
 
 
 @login_required

@@ -85,14 +85,20 @@ class AIActionService:
                 target_date = datetime.strptime(date, '%Y-%m-%d').date()
             except ValueError:
                 raise ValidationError('Date must use YYYY-MM-DD format.')
+        members_list = list(qs)
+        member_pks = [m.pk for m in members_list]
+        avail_by_member = {}
+        for av in MemberAvailability.objects.filter(member_id__in=member_pks, date=target_date).order_by('start_time'):
+            avail_by_member.setdefault(av.member_id, []).append(av)
+
         results = []
-        for member in qs:
-            slots = MemberAvailability.objects.filter(member=member, date=target_date)
-            if start_time:
-                slots = slots.filter(start_time__lte=start_time)
-            if end_time:
-                slots = slots.filter(end_time__gte=end_time)
-            slot = slots.order_by('start_time').first()
+        for member in members_list:
+            all_slots = avail_by_member.get(member.pk, [])
+            matching = [
+                s for s in all_slots
+                if (not start_time or s.start_time <= start_time) and (not end_time or s.end_time >= end_time)
+            ]
+            slot = matching[0] if matching else None
             status = 'not_updated'
             label = 'Not Updated'
             if slot:
@@ -104,7 +110,7 @@ class AIActionService:
                  'slots': [
                      {'start': s.start_time.strftime('%H:%M'), 'end': s.end_time.strftime('%H:%M'),
                       'status': s.status}
-                     for s in MemberAvailability.objects.filter(member=member, date=target_date)
+                     for s in all_slots
                  ]},
             ))
         return {'date': target_date.isoformat(), 'members': results}
@@ -230,7 +236,7 @@ class AIActionService:
             'time': meeting.time.strftime('%H:%M'), 'end_time': meeting.end_time.strftime('%H:%M') if meeting.end_time else '',
             'location': meeting.location, 'status': meeting.status,
             'participants': [participant.get_full_name() or participant.username for participant in meeting.participants.all()],
-        } for meeting in qs.order_by('date', 'time')[:50]]
+        } for meeting in qs.prefetch_related('participants').order_by('date', 'time')[:50]]
         return {'meetings': meetings, 'count': len(meetings)}
 
     def find_common_meeting_slots(self, date=None, participant_ids=None, duration=30):

@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% block title %}Chapter Documents | BIZNEX{% endblock %}
+{% block title %}Chapter Documents | {{ brand.title }}{% endblock %}
 {% block content %}
 <div class="page-heading"><div><span class="dashboard-eyebrow">Operations · Chapter</span><h1>Documents</h1><p>Chapter files are private and visible only to authorized members.</p></div><a class="btn btn-light" href="{% url 'chapter_overview' %}{% if organization %}?organization={{ organization.pk }}{% endif %}"><i class="bi bi-arrow-left me-1"></i>Chapter operations</a></div>
 {% if organizations %}<form class="chapter-selector panel mb-3" method="get"><label class="form-label mb-0" for="documentChapter">Chapter</label><select class="form-select" name="organization" id="documentChapter" onchange="this.form.submit()">{% for item in organizations %}<option value="{{ item.pk }}" {% if organization.pk == item.pk %}selected{% endif %}>{{ item.name }}</option>{% endfor %}</select></form>{% endif %}

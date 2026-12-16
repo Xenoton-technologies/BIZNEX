@@ -1,0 +1,15 @@
+{% comment %}
+Reusable Search Field Component
+Parameters: name, value, placeholder, label
+{% endcomment %}
+<div class="input-group">
+  <span class="input-group-text"><i class="bi bi-search" aria-hidden="true"></i></span>
+  <input
+    type="search"
+    class="form-control"
+    name="{{ name|default:'q' }}"
+    value="{{ value|default:'' }}"
+    placeholder="{{ placeholder|default:'Search...' }}"
+    aria-label="{{ label|default:placeholder|default:'Search' }}"
+  >
+</div>

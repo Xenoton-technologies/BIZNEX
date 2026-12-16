@@ -1,5 +1,5 @@
 {% extends 'base/auth_base.html' %}
-{% block title %}{% if auth_mode == 'register' %}Create account | BIZNEX{% else %}Sign in | BIZNEX{% endif %}{% endblock %}
+{% block title %}{% if auth_mode == 'register' %}Create account | {{ brand.title }}{% else %}Sign in | {{ brand.title }}{% endif %}{% endblock %}
 {% block auth_card_width %}max-w-[480px]{% endblock %}
 {% block auth_right %}
   <div id="authExperience" data-auth-mode="{{ auth_mode|default:'login' }}">

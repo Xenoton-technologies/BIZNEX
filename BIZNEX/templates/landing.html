@@ -1,13 +1,16 @@
 {% extends 'base.html' %}
 {% load static %}
-{% block title %}BIZNEX | Premium Business Networking{% endblock %}
+{% block title %}{{ brand.title }} | {{ brand.tagline }}{% endblock %}
 {% block auth_content %}
 <main class="landing-page min-h-screen w-full bg-[#f5f7f2] text-slate-900">
   <header class="border-b border-slate-200/80 bg-white/90 backdrop-blur-xl">
     <nav class="mx-auto flex max-w-7xl items-center justify-between px-5 py-4 lg:px-8" aria-label="Primary navigation">
-      <a href="/" class="flex items-center gap-3 font-black text-biznex-950" aria-label="BIZNEX home">
-        <span class="landing-brand-mark grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-gold-500 to-biznex-600 text-lg text-white shadow-card">B</span>
-        <span class="text-xl tracking-tight">BIZNEX</span>
+      <a href="/" class="flex items-center gap-3 font-black text-bmc-950" aria-label="{{ brand.title }} home">
+        <img src="{% static brand.mark_static %}" alt="{{ brand.name }}" class="h-10 w-auto rounded-lg object-contain shadow-sm">
+        <span class="flex flex-col leading-tight">
+          <span class="text-xl tracking-tight">{{ brand.name }}</span>
+          <small class="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-500">{{ brand.full_name }}</small>
+        </span>
       </a>
       <div class="hidden items-center gap-8 md:flex">
         <a class="text-sm font-semibold text-slate-600 hover:text-biznex-700" href="#network">Network</a>
@@ -82,7 +85,7 @@
     </div>
   </section>
   <footer class="border-t border-slate-200 bg-[#f5f7f2]">
-    <div class="mx-auto flex max-w-7xl flex-col gap-4 px-5 py-8 text-sm text-slate-500 md:flex-row md:items-center md:justify-between lg:px-8"><span>© 2026 BIZNEX</span><div class="flex gap-5"><a href="{% url 'login' %}" class="hover:text-biznex-700">Sign in</a><a href="{% url 'register' %}" class="hover:text-biznex-700">Create account</a></div></div>
+    <div class="mx-auto flex max-w-7xl flex-col gap-4 px-5 py-8 text-sm text-slate-500 md:flex-row md:items-center md:justify-between lg:px-8"><span>{{ brand.copyright }}</span><div class="flex gap-5"><a href="{% url 'login' %}" class="hover:text-bmc-700">Sign in</a><a href="{% url 'register' %}" class="hover:text-bmc-700">Create account</a></div></div>
   </footer>
 </main>
 {% endblock %}

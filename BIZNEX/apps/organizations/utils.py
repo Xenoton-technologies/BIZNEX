@@ -13,7 +13,11 @@ def accessible_organizations(user):
 
 
 def get_authorized_organization(user, organization_id):
-    organization = Organization.objects.filter(pk=organization_id).first()
+    try:
+        org_pk = int(organization_id)
+    except (TypeError, ValueError):
+        raise PermissionDenied
+    organization = Organization.objects.filter(pk=org_pk, is_active=True).first()
     if not organization:
         raise PermissionDenied
     if user.is_superuser:
@@ -23,3 +27,17 @@ def get_authorized_organization(user, organization_id):
     ).exists():
         return organization
     raise PermissionDenied
+
+
+def is_organization_manager(user, organization):
+    """Return True if user is a superuser or active admin/leader in the organization."""
+    if not user or not user.is_authenticated or not organization:
+        return False
+    if user.is_superuser or getattr(getattr(user, 'profile', None), 'role', '') == 'super_admin':
+        return True
+    return OrganizationMembership.objects.filter(
+        organization=organization,
+        user=user,
+        is_active=True,
+        role__in=('admin', 'leader'),
+    ).exists()

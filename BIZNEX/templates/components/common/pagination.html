@@ -1,0 +1,21 @@
+{% comment %}
+Reusable Generic Pagination Component
+Parameters: page_obj, query_params (optional extra encoded query params without leading &)
+{% endcomment %}
+{% if page_obj and page_obj.paginator.num_pages > 1 %}
+<nav class="network-pagination" aria-label="Pagination">
+  <span>Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }} ({{ page_obj.paginator.count }} total)</span>
+  <div class="d-flex flex-wrap gap-2">
+    {% if page_obj.has_previous %}
+      <a class="btn btn-light btn-sm" href="?page={{ page_obj.previous_page_number }}{% if query_params %}&amp;{{ query_params }}{% endif %}">
+        <i class="bi bi-chevron-left" aria-hidden="true"></i> Previous
+      </a>
+    {% endif %}
+    {% if page_obj.has_next %}
+      <a class="btn btn-light btn-sm" href="?page={{ page_obj.next_page_number }}{% if query_params %}&amp;{{ query_params }}{% endif %}">
+        Next <i class="bi bi-chevron-right" aria-hidden="true"></i>
+      </a>
+    {% endif %}
+  </div>
+</nav>
+{% endif %}

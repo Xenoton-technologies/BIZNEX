@@ -18,7 +18,7 @@ class LLMClient:
         if getattr(settings, 'AI_DEMO_MODE', False):
             user_text = messages[-1].get('content', '').strip() if messages else ''
             answer = (
-                'Demo mode: I can outline the BIZNEX workflow, but this response is not from a live AI provider. '
+                'Demo mode: I can outline the BMC (Business Master Communion) workflow, but this response is not from a live AI provider. '
                 'Ask me about members, referrals, meetings or database-backed business networking actions.'
             )
             if user_text:

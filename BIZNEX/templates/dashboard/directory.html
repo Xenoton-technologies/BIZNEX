@@ -1,8 +1,38 @@
 {% extends 'base.html' %}
+{% block title %}Business Directory | {{ brand.title }}{% endblock %}
 {% block content %}
-<div class="page-heading"><div><h1>Business Directory</h1><p>Discover active businesses across your authorized network</p></div></div>
+<div class="page-heading">
+  <div>
+    <span class="dashboard-eyebrow">{{ brand.full_name }}</span>
+    <h1>Business Directory</h1>
+    <p>Discover active businesses across your authorized {{ brand.name }} chapters</p>
+  </div>
+</div>
 <form class="premium-filter panel mb-3" method="get">
-  <div class="row g-2"><div class="col-md-7"><input class="form-control" name="q" value="{{ request.GET.q }}" placeholder="Search name, business or skills"></div><div class="col-md-3"><input class="form-control" name="category" value="{{ request.GET.category }}" placeholder="Business category"></div><div class="col-md-2"><button class="btn btn-primary w-100">Search</button></div></div>
+  <div class="row g-2">
+    <div class="col-md-7"><input class="form-control" name="q" value="{{ request.GET.q }}" placeholder="Search name, business or skills"></div>
+    <div class="col-md-3"><input class="form-control" name="category" value="{{ request.GET.category }}" placeholder="Business category"></div>
+    <div class="col-md-2"><button class="btn btn-primary w-100">Search</button></div>
+  </div>
 </form>
-<div class="directory-grid">{% for member in members %}<article class="entity-card member-card"><div class="member-avatar">{{ member.user.first_name|first|default:member.user.username|first|upper }}</div><div><h5>{{ member.user.get_full_name|default:member.user.username }}</h5><p class="text-muted mb-1">{{ member.business_name|default:'Business not specified' }}</p><small>{{ member.industry|default:'Category not specified' }}</small><div class="small mt-2">{{ member.organization.name }}</div></div><a class="stretched-link" href="{% url 'member_detail' member.pk %}" aria-label="View {{ member.user.get_full_name|default:member.user.username }}"></a></article>{% empty %}<div class="panel">No active member records match this search.</div>{% endfor %}</div>
+<div class="directory-grid">
+  {% for member in members %}
+    <article class="entity-card member-card">
+      <div class="member-avatar">{{ member.user.first_name|first|default:member.user.username|first|upper }}</div>
+      <div class="flex-1 min-w-0">
+        <h5><a href="{% url 'member_detail' member.pk %}">{{ member.user.get_full_name|default:member.user.username }}</a></h5>
+        <p class="text-muted mb-1">{{ member.business_name|default:'Business not specified' }}</p>
+        <small>{{ member.industry|default:'Category not specified' }}</small>
+        <div class="small mt-2">{{ member.organization.name }}</div>
+        <div class="d-flex flex-wrap gap-1 mt-3">
+          <a href="{% url 'member_detail' member.pk %}" class="btn btn-sm btn-light">Profile</a>
+          <a href="{% url 'referral_create' %}?recipient={{ member.user_id }}&amp;organization={{ member.organization_id }}" class="btn btn-sm btn-primary">Refer</a>
+          <a href="{% url 'meeting_create' %}?participant={{ member.user_id }}&amp;organization={{ member.organization_id }}" class="btn btn-sm btn-light">1-to-1</a>
+        </div>
+      </div>
+    </article>
+  {% empty %}
+    <div class="panel">No active member records match this search.</div>
+  {% endfor %}
+</div>
 {% endblock %}

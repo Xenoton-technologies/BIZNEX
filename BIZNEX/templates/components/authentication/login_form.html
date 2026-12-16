@@ -8,7 +8,7 @@ Preserves existing Django auth field names: username, password, remember, next, 
     <p class="text-xs font-extrabold uppercase tracking-[0.16em] text-biznex-700">Welcome back</p>
     <h1 class="mt-2 text-3xl font-black tracking-tight text-biznex-950 sm:text-4xl">Sign in</h1>
     <p class="mt-2 text-sm leading-6 text-slate-600">
-      Enter your username or email and password to continue to BIZNEX.
+      Enter your username or email and password to continue to {{ brand.name }}.
     </p>
   </div>
 
@@ -39,7 +39,7 @@ Preserves existing Django auth field names: username, password, remember, next, 
   </form>
 
   <p class="mt-7 border-t border-slate-100 pt-6 text-center text-sm text-slate-600">
-    New to BIZNEX?
+    New to {{ brand.name }}?
     <a
       href="{% url 'register' %}"
       data-auth-switch="register"

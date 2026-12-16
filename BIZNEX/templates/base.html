@@ -4,7 +4,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}BIZNEX{% endblock %}</title>
+  <meta name="theme-color" content="#064E2B">
+  <title>{% block title %}{{ brand.title }}{% endblock %}</title>
+  <link rel="icon" type="image/png" href="{% static brand.favicon_static %}">
+  <link rel="manifest" href="{% static 'manifest.webmanifest' %}">
   <script>
     (function () {
       var root = document.documentElement;
@@ -12,9 +15,9 @@
       var savedAccent = document.cookie.split(';').map(function (item) {
         return item.trim();
       }).filter(function (item) {
-        return item.indexOf('biznex_accent=') === 0;
+        return item.indexOf('biznex_accent=') === 0 || item.indexOf('bmc_accent=') === 0;
       }).map(function (item) {
-        return item.slice('biznex_accent='.length);
+        return item.split('=')[1];
       })[0];
       if (root.dataset.authenticated === 'true') {
         document.cookie = 'biznex_accent=' + root.dataset.accent + '; max-age=31536000; path=/; SameSite=Lax' + (window.location.protocol === 'https:' ? '; Secure' : '');
@@ -29,22 +32,23 @@
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
   <link href="{% static 'css/style.css' %}" rel="stylesheet">
-  <link href="{% static 'css/responsive.css' %}" rel="stylesheet">
   <link href="{% static 'css/theme-emerald-gold.css' %}" rel="stylesheet">
   <link href="{% static 'css/premium.css' %}" rel="stylesheet">
-  <link href="{% static 'css/design-system.css' %}?v=11" rel="stylesheet">
+  <link href="{% static 'css/design-system.css' %}?v=12" rel="stylesheet">
+  {% block extra_css %}{% endblock %}
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
       theme: {
         extend: {
           colors: {
-            biznex: {950:'#102943',900:'#173c60',800:'#215982',700:'#2674a8',600:'#2c8bc0',100:'#e1f3fc'},
-            gold: {500:'#75c9e6',100:'#e5f6fb'}
+            bmc: {950:'#04381E',900:'#064E2B',800:'#163F13',700:'#064E2B',600:'#15803D',500:'#65A30D',100:'#EAF5EE'},
+            biznex: {950:'#04381E',900:'#064E2B',800:'#163F13',700:'#064E2B',600:'#15803D',100:'#EAF5EE'},
+            gold: {600:'#B45309',500:'#D4A017',400:'#E5B83B',100:'#FDF6DF'}
           },
           boxShadow: {
-            premium:'0 20px 50px rgba(27,61,87,.12)',
-            card:'0 10px 28px rgba(27,61,87,.08)'
+            premium:'0 20px 50px rgba(6,78,43,.14)',
+            card:'0 10px 28px rgba(6,78,43,.09)'
           },
           borderRadius: {premium:'1.25rem'}
         }
@@ -55,66 +59,16 @@
 <body>
 {% if user.is_authenticated %}
 <div class="app-shell">
-  <aside class="sidebar" id="sidebar">
-    <button type="button" class="sidebar-collapse icon-btn d-none d-lg-grid" id="sidebarCollapse" aria-label="Collapse sidebar"><i class="bi bi-layout-sidebar"></i></button>
-    <a class="brand" href="{% url 'dashboard' %}"><span>B</span> <strong>BIZNEX</strong></a>
-    <nav class="sidebar-nav" aria-label="Main navigation">
-      <a href="{% url 'dashboard' %}" class="{% block nav_dashboard %}{% endblock %}"><i class="bi bi-grid-1x2"></i><span>Dashboard</span></a>
-      <button type="button" class="sidebar-popup-trigger" data-popup="networkPopup" aria-controls="networkPopup" aria-expanded="false"><i class="bi bi-globe2"></i><span>NETWORK</span><i class="bi bi-chevron-right sidebar-popup-chevron"></i></button>
-      <button type="button" class="sidebar-popup-trigger" data-popup="operationsPopup" aria-controls="operationsPopup" aria-expanded="false"><i class="bi bi-gear-wide-connected"></i><span>OPERATIONS</span><i class="bi bi-chevron-right sidebar-popup-chevron"></i></button>
-      <button type="button" class="sidebar-popup-trigger" data-popup="reportsPopup" aria-controls="reportsPopup" aria-expanded="false"><i class="bi bi-bar-chart-line"></i><span>REPORTS</span><i class="bi bi-chevron-right sidebar-popup-chevron"></i></button>
-      <div class="sidebar-nav-divider"><span>MY WORKSPACE</span></div>
-      <a href="{% url 'organization_list' %}" class="{% block nav_orgs %}{% endblock %}"><i class="bi bi-buildings"></i><span>Organizations</span></a>
-      <a href="{% url 'member_list' %}" class="{% block nav_members %}{% endblock %}"><i class="bi bi-people"></i><span>Members</span></a>
-      <a href="{% url 'business_directory' %}"><i class="bi bi-person-vcard"></i><span>Business Directory</span></a>
-      <a href="{% url 'referral_list' %}" class="{% block nav_referrals %}{% endblock %}"><i class="bi bi-arrow-left-right"></i><span>Referrals</span></a>
-      <a href="{% url 'meeting_calendar' %}" class="{% block nav_calendar %}{% endblock %}"><i class="bi bi-calendar3"></i><span>Calendar</span></a>
-      <a href="{% url 'meeting_list' %}" class="{% block nav_meetings %}{% endblock %}"><i class="bi bi-camera-video"></i><span>Meetings</span></a>
-      <a href="{% url 'lead_list' %}" class="{% block nav_leads %}{% endblock %}"><i class="bi bi-kanban"></i><span>CRM &amp; Leads</span></a>
-      <a href="{% url 'event_list' %}" class="{% block nav_events %}{% endblock %}"><i class="bi bi-ticket-perforated"></i><span>Events</span></a>
-      <a href="{% url 'visitor_list' %}"><i class="bi bi-person-badge"></i><span>Visitors</span></a>
-      <a href="{% url 'ai_assistant' %}"><i class="bi bi-stars"></i><span>AI Assistant</span></a>
-      <a href="{% url 'notification_list' %}"><i class="bi bi-bell"></i><span>Notifications</span></a>
-      <a href="{% url 'settings' %}"><i class="bi bi-gear"></i><span>Settings</span></a>
-    </nav>
-    <div class="sidebar-bottom">
-      <form id="themePreferenceForm">{% csrf_token %}</form>
-      <form method="post" action="{% url 'logout' %}" class="sidebar-logout-form">
-        {% csrf_token %}
-        <button type="submit" class="sidebar-logout"><i class="bi bi-box-arrow-right"></i><span>Logout</span></button>
-      </form>
-    </div>
-  </aside>
-  <div class="sidebar-popup" id="networkPopup" role="dialog" aria-labelledby="networkPopupTitle" aria-hidden="true">
-    <h2 id="networkPopupTitle">Network</h2>
-    <a href="{% url 'network_group_list' %}"><i class="bi bi-people"></i><span>Groups</span></a>
-    <a href="{% url 'network_connections' %}"><i class="bi bi-person-plus"></i><span>Connections</span></a>
-    <a href="{% url 'network_testimonials' %}"><i class="bi bi-chat-quote"></i><span>Testimonials</span></a>
-    <a href="{% url 'network_gallery' %}"><i class="bi bi-images"></i><span>Picture Gallery</span></a>
-  </div>
-  <div class="sidebar-popup" id="operationsPopup" role="dialog" aria-labelledby="operationsPopupTitle" aria-hidden="true">
-    <h2 id="operationsPopupTitle">Operations</h2>
-    <a href="{% url 'chapter_overview' %}"><i class="bi bi-buildings"></i><span>Chapter</span></a>
-  </div>
-  <div class="sidebar-popup" id="reportsPopup" role="dialog" aria-labelledby="reportsPopupTitle" aria-hidden="true">
-    <h2 id="reportsPopupTitle">Reports</h2>
-    <a href="{% url 'chapter_report' %}"><i class="bi bi-bar-chart-line"></i><span>Chapter</span></a>
-  </div>
+  {% include 'components/layout/sidebar.html' %}
   <main class="main-area">
-    <header class="topbar">
-      <button class="icon-btn d-lg-none" id="menuToggle" aria-label="Open menu"><i class="bi bi-list"></i></button>
-      <div class="topbar-search"><i class="bi bi-search"></i><input placeholder="Search BIZNEX" aria-label="Search"></div>
-      <div class="topbar-actions">
-        <button type="button" class="icon-btn" id="themeToggle" aria-label="Switch theme"><i class="bi bi-moon"></i></button>
-        <a class="icon-btn position-relative" href="{% url 'notification_list' %}" aria-label="Notifications"><i class="bi bi-bell"></i><span class="notification-badge" id="notificationBadge" hidden>0</span></a>
-        <div class="dropdown">
-          <button class="profile-btn" data-bs-toggle="dropdown"><span class="avatar">{{ user.first_name|first|default:user.username|first|upper }}</span><span class="d-none d-md-inline">{{ user.get_full_name|default:user.username }}</span><i class="bi bi-chevron-down"></i></button>
-          <ul class="dropdown-menu dropdown-menu-end"><li><a class="dropdown-item" href="{% url 'profile' %}">Profile</a></li><li><form method="post" action="{% url 'logout' %}" class="px-2 py-1">{% csrf_token %}<button type="submit" class="dropdown-item">Sign out</button></form></li></ul>
-        </div>
-      </div>
-    </header>
+    {% include 'components/layout/header.html' %}
     <div class="page-content">
-      {% for message in messages %}<div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show">{{ message }}<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>{% endfor %}
+      {% for message in messages %}
+        <div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show" role="alert">
+          {{ message }}
+          <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+      {% endfor %}
       {% block content %}{% endblock %}
     </div>
   </main>
@@ -122,24 +76,37 @@
 {% else %}
 <div class="auth-layout">{% block auth_content %}{% endblock %}</div>
 {% endif %}
+
+{% include 'components/common/modal.html' %}
+
 {% if user.is_authenticated %}
-<button type="button" class="ai-float-button" id="aiFloatButton" aria-label="Open BIZNEX AI Assistant"><i class="bi bi-stars"></i><span>AI</span></button>
-<aside class="ai-floating-panel" id="aiFloatingPanel" aria-label="BIZNEX AI Assistant">
-  <header><div><strong>BIZNEX AI Assistant</strong><small>Authorized database assistant</small></div><button type="button" id="aiFloatClose" aria-label="Close"><i class="bi bi-x-lg"></i></button></header>
+<button type="button" class="ai-float-button" id="aiFloatButton" aria-label="Open {{ brand.ai_name }}">
+  <i class="bi bi-stars"></i><span>AI</span>
+</button>
+<aside class="ai-floating-panel" id="aiFloatingPanel" aria-label="{{ brand.ai_name }}">
+  <header>
+    <div>
+      <strong>{{ brand.ai_name }}</strong>
+      <small>Authorized {{ brand.name }} database assistant</small>
+    </div>
+    <button type="button" id="aiFloatClose" aria-label="Close"><i class="bi bi-x-lg"></i></button>
+  </header>
   <div class="ai-float-messages" id="aiFloatMessages">
-    <div class="ai-message assistant">Hello! I'm your BIZNEX AI Assistant. I can help you discover available members, find the right business connections, create referrals, and schedule meetings across your authorized organizations. How can I help you today?</div>
+    <div class="ai-message assistant">Hello! I'm your {{ brand.ai_name }}. I can help you discover available members, find trusted business connections, create referrals, and coordinate meetings across your authorized chapters. How can I help you today?</div>
   </div>
   <form id="aiFloatForm">
     {% csrf_token %}
-    <input type="text" id="aiFloatInput" maxlength="2000" placeholder="Ask BIZNEX AI..." autocomplete="off">
+    <input type="text" id="aiFloatInput" maxlength="2000" placeholder="Ask {{ brand.ai_short_name }}..." autocomplete="off">
     <button type="submit" aria-label="Send"><i class="bi bi-send-fill"></i></button>
   </form>
 </aside>
 {% endif %}
+
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
-<script src="{% static 'js/app.js' %}?v=network-1"></script>
+<script src="{% static 'js/core/modal.js' %}?v=1"></script>
+<script src="{% static 'js/core/theme.js' %}?v=1"></script>
+<script src="{% static 'js/app.js' %}?v=bmc-1"></script>
 {% block scripts %}{% endblock %}
-
 </body>
 </html>

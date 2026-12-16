@@ -178,3 +178,56 @@ class VersionedAPITests(TestCase):
         )
         self.assertEqual(response.status_code, 200)
         self.assertIn('If an account exists', response.data['detail'])
+
+    def test_v1_dashboard_availability_closed_business_and_learning_credits(self):
+        from datetime import time
+        from decimal import Decimal
+        from django.utils import timezone
+        from apps.members.models import LearningCredit, MemberAvailability
+        from apps.referrals.models import ClosedBusinessRecord
+
+        MemberAvailability.objects.create(
+            member=self.member,
+            date=timezone.localdate(),
+            start_time=time(10, 0),
+            end_time=time(12, 0),
+            status='available',
+            timezone='UTC',
+        )
+        ClosedBusinessRecord.objects.create(
+            organization=self.org,
+            recorded_by=self.user,
+            beneficiary=self.other_user,
+            amount=Decimal('12000.00'),
+            currency='INR',
+            status='approved',
+            approved_by=self.user,
+            closed_date=timezone.localdate(),
+        )
+        LearningCredit.objects.create(
+            organization=self.org,
+            member=self.member,
+            title='API Certification',
+            credits=Decimal('3.00'),
+            activity_date=timezone.localdate(),
+            status='approved',
+            approved_by=self.user,
+        )
+
+        resp_dash = self.client.get('/api/v1/dashboard/?period=6m')
+        self.assertEqual(resp_dash.status_code, 200)
+        self.assertIn('metrics', resp_dash.data)
+        self.assertIn('chart', resp_dash.data)
+        self.assertIn('profile_optimization', resp_dash.data)
+
+        resp_avail = self.client.get('/api/v1/availability/')
+        self.assertEqual(resp_avail.status_code, 200)
+        self.assertEqual(len(resp_avail.data['results']), 1)
+
+        resp_cb = self.client.get('/api/v1/closed-business/')
+        self.assertEqual(resp_cb.status_code, 200)
+        self.assertEqual(resp_cb.data['results'][0]['amount'], 12000.0)
+
+        resp_ceu = self.client.get('/api/v1/learning-credits/')
+        self.assertEqual(resp_ceu.status_code, 200)
+        self.assertEqual(resp_ceu.data['results'][0]['credits'], 3.0)

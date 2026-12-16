@@ -1,0 +1,21 @@
+{
+  "name": "BMC – Business Master Communion",
+  "short_name": "BMC",
+  "description": "Unified Business Networking Platform for chapters, referrals, meetings, visitors, and growth analytics.",
+  "start_url": "/dashboard/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#064E2B",
+  "icons": [
+    {
+      "src": "/static/img/bmc-favicon.png",
+      "sizes": "64x64",
+      "type": "image/png"
+    },
+    {
+      "src": "/static/img/bmc-logo-tight.png",
+      "sizes": "385x274",
+      "type": "image/png"
+    }
+  ]
+}

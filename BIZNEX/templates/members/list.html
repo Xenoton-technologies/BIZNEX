@@ -1,3 +1,54 @@
-{% extends 'base.html' %}{% block nav_members %}active{% endblock %}{% block content %}<div class="page-heading"><div><span class="dashboard-eyebrow">Business community</span><h1>Member directory</h1><p>Search people across your organizations</p></div><a class="btn btn-primary" href="{% url 'member_create' %}"><i class="bi bi-person-plus"></i> Add member</a></div>
-<form class="panel mb-3"><div class="row g-2"><div class="col-md-5"><input class="form-control" name="q" value="{{ request.GET.q }}" placeholder="Search name or business"></div><div class="col-md-5"><select class="form-select" name="organization"><option value="">All organizations</option>{% for organization in organizations %}<option value="{{ organization.pk }}" {% if request.GET.organization == organization.pk|stringformat:"s" %}selected{% endif %}>{{ organization.name }}</option>{% endfor %}</select></div><div class="col-md-2"><button class="btn btn-primary w-100">Search</button></div></div></form>
-<div class="panel table-responsive"><table class="table"><thead><tr><th>Member</th><th>Business</th><th>Organization</th><th>Status</th><th></th></tr></thead><tbody>{% for member in members %}<tr><td><a href="{% url 'member_detail' member.pk %}">{{ member.user.get_full_name|default:member.user.username }}</a></td><td>{{ member.business_name|default:'—' }}</td><td>{{ member.organization.name }}</td><td><span class="badge text-bg-light">{{ member.get_status_display }}</span></td><td><a class="btn btn-sm btn-light" href="{% url 'member_edit' member.pk %}">Edit</a></td></tr>{% empty %}<tr><td colspan="5" class="text-muted">No members match your search.</td></tr>{% endfor %}</tbody></table></div>{% endblock %}
+{% extends 'base.html' %}
+{% block title %}Members | {{ brand.title }}{% endblock %}
+{% block nav_members %}active{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div>
+    <span class="dashboard-eyebrow">Business community</span>
+    <h1>Member directory</h1>
+    <p>Search people across your {{ brand.name }} chapters</p>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <a class="btn btn-light" href="{% url 'member_availability' %}"><i class="bi bi-calendar2-week me-1"></i>My availability</a>
+    <a class="btn btn-light" href="{% url 'learning_credit_list' %}"><i class="bi bi-mortarboard me-1"></i>Learning credits</a>
+    {% if can_manage_any %}
+      <a class="btn btn-primary" href="{% url 'member_create' %}"><i class="bi bi-person-plus me-1"></i>Add member</a>
+    {% endif %}
+  </div>
+</div>
+<form class="panel mb-3">
+  <div class="row g-2">
+    <div class="col-md-5"><input class="form-control" name="q" value="{{ request.GET.q }}" placeholder="Search name, business or skills"></div>
+    <div class="col-md-5">
+      <select class="form-select" name="organization">
+        <option value="">All organizations</option>
+        {% for organization in organizations %}<option value="{{ organization.pk }}" {% if request.GET.organization == organization.pk|stringformat:"s" %}selected{% endif %}>{{ organization.name }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2"><button class="btn btn-primary w-100">Search</button></div>
+  </div>
+</form>
+<div class="panel table-responsive">
+  <table class="table">
+    <thead><tr><th>Member</th><th>Business</th><th>Organization</th><th>Status</th><th></th></tr></thead>
+    <tbody>
+      {% for member in members %}
+        <tr>
+          <td><a href="{% url 'member_detail' member.pk %}">{{ member.user.get_full_name|default:member.user.username }}</a></td>
+          <td>{{ member.business_name|default:'—' }}</td>
+          <td>{{ member.organization.name }}</td>
+          <td><span class="badge text-bg-light">{{ member.get_status_display }}</span></td>
+          <td>
+            {% if member.user_id == request.user.pk or can_manage_any %}
+              <a class="btn btn-sm btn-light" href="{% url 'member_edit' member.pk %}">Edit</a>
+            {% endif %}
+          </td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="5" class="text-muted">No members match your search.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% include 'components/common/pagination.html' with page_obj=page_obj %}
+</div>
+{% endblock %}

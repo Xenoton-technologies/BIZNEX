@@ -1,0 +1,59 @@
+{% extends 'base.html' %}
+{% block title %}My Availability | {{ brand.title }}{% endblock %}
+{% block content %}
+<div class="page-heading mb-4">
+  <div>
+    <h1>My Availability</h1>
+    <p>Publish your available 1-to-1 meeting windows for fellow {{ brand.name }} members.</p>
+  </div>
+  <a href="{% url 'member_list' %}" class="btn btn-light"><i class="bi bi-arrow-left me-1"></i>Back to Members</a>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-5">
+    <div class="panel">
+      <h2 class="panel-title">Add Availability Slot</h2>
+      {% if has_profile %}
+        <form method="post" class="premium-form">
+          {% csrf_token %}
+          {% for field in form %}
+            <div class="mb-3">
+              <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+              {{ field }}
+              {% if field.errors %}<div class="invalid-feedback d-block">{{ field.errors|striptags }}</div>{% endif %}
+            </div>
+          {% endfor %}
+          <button type="submit" class="btn btn-primary w-100">Save Availability</button>
+        </form>
+      {% else %}
+        {% include 'components/common/empty_state.html' with icon='bi-person-plus' title='Member profile needed' message='Create a member profile first to publish meeting availability.' action_url='/members/add/' action_label='Create Member Profile' %}
+      {% endif %}
+    </div>
+  </div>
+  <div class="col-lg-7">
+    <div class="panel">
+      <h2 class="panel-title">Scheduled Windows</h2>
+      {% if slots %}
+        <div class="table-responsive">
+          <table class="table align-middle">
+            <thead><tr><th>Chapter</th><th>Date</th><th>Window</th><th>Status</th><th>Notes</th></tr></thead>
+            <tbody>
+              {% for s in slots %}
+                <tr>
+                  <td>{{ s.member.organization.name }}</td>
+                  <td>{{ s.date|date:"M d, Y" }}</td>
+                  <td>{{ s.start_time|time:"H:i" }} – {{ s.end_time|time:"H:i" }}</td>
+                  <td>{% include 'components/common/badge.html' with label=s.get_status_display tone='green' %}</td>
+                  <td class="small text-muted">{{ s.notes|default:'—' }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        {% include 'components/common/empty_state.html' with icon='bi-calendar2-week' title='No availability slots yet' message='Add open dates so chapter members and BMC AI can help schedule 1-to-1s.' %}
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

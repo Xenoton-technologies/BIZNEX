@@ -6,7 +6,8 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
 from django.db import IntegrityError, transaction
-from django.db.models import Count, Exists, F, OuterRef, Prefetch, Q
+from django.db.models import Count, Exists, F, OuterRef, Prefetch, Q, Sum
+from decimal import Decimal
 from django.core.mail import EmailMultiAlternatives
 from django.http import FileResponse, Http404, HttpResponseNotAllowed
 from django.shortcuts import get_object_or_404, redirect, render
@@ -31,6 +32,8 @@ from .models import (
     ChapterMessage,
     ChapterNews,
     GalleryPhoto,
+    GroupComment,
+    GroupPost,
     MemberConnection,
     MemberTestimonial,
     NetworkGroup,
@@ -68,7 +71,11 @@ def _is_chapter_leader(user, organization):
 def _chapter_for_request(request, organizations):
     requested_id = request.GET.get('organization') or request.POST.get('organization')
     if requested_id:
-        return organizations.filter(pk=requested_id).first()
+        try:
+            org_pk = int(requested_id)
+        except (TypeError, ValueError):
+            return organizations.first()
+        return organizations.filter(pk=org_pk).first()
     city = request.GET.get('city', '').strip()
     if city:
         return organizations.filter(city=city).first()
@@ -93,7 +100,7 @@ def _chapter_context(organization):
         'visitor_count': Visitor.objects.filter(event__organization=organization).count(),
         'lead_count': leads.count(),
         'active_lead_count': leads.exclude(status__in=('won', 'lost')).count(),
-        'won_revenue': sum((lead.value for lead in leads.filter(status='won')), start=0),
+        'won_revenue': leads.filter(status='won').aggregate(total=Sum('value'))['total'] or Decimal('0.00'),
     }
 
 
@@ -180,17 +187,17 @@ def network_groups(request):
 @require_POST
 def network_group_join(request, pk, action):
     if action not in {'join', 'leave'}:
-        return HttpResponseNotAllowed(['POST'])
+        raise Http404
     group = get_object_or_404(
         NetworkGroup.objects.select_related('organization'),
         pk=pk,
         organization__in=accessible_organizations(request.user),
     )
-    chapter_membership = OrganizationMembership.objects.filter(
+    chapter_membership = request.user.is_superuser or OrganizationMembership.objects.filter(
         organization=group.organization,
         user=request.user,
         is_active=True,
-    ).first()
+    ).exists()
     if not chapter_membership:
         messages.error(request, 'You must be an active chapter member to join this group.')
         return redirect('network_group_list')
@@ -229,8 +236,35 @@ def network_group_detail(request, pk):
         pk=pk,
         organization__in=accessible_organizations(request.user),
     )
+    is_member = request.user.is_superuser or group.members.filter(pk=request.user.pk).exists() or _is_chapter_leader(request.user, group.organization)
+    if request.method == 'POST' and is_member:
+        action = request.POST.get('action', '')
+        if action == 'create_post':
+            body = request.POST.get('body', '').strip()
+            if body:
+                GroupPost.objects.create(group=group, author=request.user, body=body[:3000])
+                messages.success(request, 'Post published to group.')
+            return redirect('network_group_detail', pk=group.pk)
+        if action == 'add_comment':
+            post = get_object_or_404(GroupPost, pk=request.POST.get('post_id'), group=group)
+            body = request.POST.get('body', '').strip()
+            if body:
+                GroupComment.objects.create(post=post, author=request.user, body=body[:1500])
+                messages.success(request, 'Comment posted.')
+            return redirect('network_group_detail', pk=group.pk)
+        if action == 'toggle_like':
+            post = get_object_or_404(GroupPost, pk=request.POST.get('post_id'), group=group)
+            if post.liked_by.filter(pk=request.user.pk).exists():
+                post.liked_by.remove(request.user)
+            else:
+                post.liked_by.add(request.user)
+            return redirect('network_group_detail', pk=group.pk)
+
+    posts = group.posts.select_related('author').prefetch_related('comments__author', 'liked_by')[:25]
     return render(request, 'organizations/network_group_detail.html', {
         'group': group,
+        'posts': posts,
+        'is_group_member': is_member,
         'can_manage': _is_chapter_leader(request.user, group.organization) or group.created_by_id == request.user.pk,
     })
 
@@ -530,8 +564,12 @@ def _serve_private_image(image, filename):
     content_type = mimetypes.guess_type(image.name)[0]
     if content_type not in {'image/jpeg', 'image/png', 'image/webp'}:
         content_type = 'application/octet-stream'
+    try:
+        file_handle = image.open('rb')
+    except (FileNotFoundError, OSError, ValueError) as exc:
+        raise Http404('Image file not found.') from exc
     response = FileResponse(
-        image.open('rb'),
+        file_handle,
         content_type=content_type,
         as_attachment=False,
         filename=filename,
@@ -824,7 +862,7 @@ def chapter_email(request):
                             body=campaign.body,
                             from_email=None,
                             to=[email_address],
-                            headers={'X-BIZNEX-Chapter': str(organization.pk)},
+                            headers={'X-BMC-Chapter': str(organization.pk)},
                         )
                         try:
                             sent_count += email_message.send(fail_silently=False)

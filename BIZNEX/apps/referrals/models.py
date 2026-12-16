@@ -41,3 +41,33 @@ class ReferralStatusHistory(models.Model):
     changed_by = models.ForeignKey(User, on_delete=models.PROTECT)
     note = models.TextField(blank=True)
     changed_at = models.DateTimeField(auto_now_add=True)
+
+
+class ClosedBusinessRecord(models.Model):
+    STATUS_CHOICES = [
+        ('pending', 'Pending Approval'),
+        ('approved', 'Approved'),
+        ('rejected', 'Rejected'),
+    ]
+    organization = models.ForeignKey(Organization, on_delete=models.CASCADE, related_name='closed_business_records')
+    referral = models.ForeignKey(
+        Referral, on_delete=models.SET_NULL, null=True, blank=True, related_name='closed_business_records',
+    )
+    recorded_by = models.ForeignKey(User, on_delete=models.PROTECT, related_name='recorded_closed_business')
+    beneficiary = models.ForeignKey(User, on_delete=models.PROTECT, related_name='received_closed_business')
+    amount = models.DecimalField(max_digits=12, decimal_places=2)
+    currency = models.CharField(max_length=10, default='INR')
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='pending')
+    approved_by = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True, related_name='approved_closed_business',
+    )
+    notes = models.TextField(blank=True)
+    closed_date = models.DateField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-closed_date', '-created_at']
+        indexes = [models.Index(fields=['organization', 'status', 'closed_date'])]
+
+    def __str__(self):
+        return f'{self.currency} {self.amount} ({self.get_status_display()})'

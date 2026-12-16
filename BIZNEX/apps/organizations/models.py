@@ -28,6 +28,7 @@ class Organization(models.Model):
     phone = models.CharField(max_length=30, blank=True)
     email = models.EmailField(blank=True)
     website = models.URLField(blank=True)
+    currency_code = models.CharField(max_length=10, blank=True, default='')
     logo = models.ImageField(upload_to='organizations/', blank=True, null=True)
     is_active = models.BooleanField(default=True)
     created_by = models.ForeignKey(User, on_delete=models.PROTECT, related_name='created_organizations')
@@ -259,3 +260,30 @@ class ChapterMessage(models.Model):
 
     def __str__(self):
         return self.subject
+
+
+class GroupPost(models.Model):
+    group = models.ForeignKey(NetworkGroup, on_delete=models.CASCADE, related_name='posts')
+    author = models.ForeignKey(User, on_delete=models.CASCADE, related_name='group_posts')
+    body = models.TextField(max_length=3000)
+    liked_by = models.ManyToManyField(User, related_name='liked_group_posts', blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f'{self.group.name}: {self.body[:40]}'
+
+
+class GroupComment(models.Model):
+    post = models.ForeignKey(GroupPost, on_delete=models.CASCADE, related_name='comments')
+    author = models.ForeignKey(User, on_delete=models.CASCADE, related_name='group_comments')
+    body = models.TextField(max_length=1500)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['created_at']
+
+    def __str__(self):
+        return f'Comment by {self.author} on post {self.post_id}'

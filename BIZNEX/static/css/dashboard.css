@@ -1,3 +1,4 @@
+.bmc-dashboard,
 .biznex-dashboard {
   display: flex;
   flex-direction: column;
@@ -163,8 +164,8 @@
 }
 
 .dash-kpi-card.is-highlight {
-  border-color: var(--accent-primary);
-  box-shadow: 0 0 0 1px rgba(var(--accent-rgb), 0.2), var(--surface-shadow);
+  border-color: var(--bmc-gold, var(--accent-primary));
+  box-shadow: 0 0 0 1px rgba(212, 160, 23, 0.28), var(--surface-shadow);
 }
 
 .dash-kpi-icon {
@@ -177,6 +178,11 @@
   background: var(--accent-soft);
   color: var(--accent-primary);
   flex-shrink: 0;
+}
+
+.dash-kpi-card.is-highlight .dash-kpi-icon {
+  background: var(--bmc-gold-soft, var(--accent-soft));
+  color: var(--bmc-gold, var(--accent-primary));
 }
 
 .dash-kpi-value {
