@@ -1,0 +1,78 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block auth_content %}
+<div class="min-h-screen w-full bg-slate-50 text-slate-900">
+  <div class="grid min-h-screen w-full grid-cols-1 lg:grid-cols-12">
+    <!-- Left Brand & Networking Panel (shown first on mobile/tablet, left column on desktop) -->
+    <aside class="flex lg:col-span-5 xl:col-span-5">
+      {% block auth_left %}
+        {% include 'components/authentication/auth_brand_panel.html' %}
+      {% endblock %}
+    </aside>
+
+    <!-- Right Authentication Panel -->
+    <main class="flex flex-col justify-start bg-slate-50 px-4 py-6 sm:px-8 lg:col-span-7 lg:min-h-screen lg:px-12 lg:py-8 xl:col-span-7 xl:py-10">
+      <!-- Main Centered Form Container -->
+      <div class="flex w-full items-center justify-center py-1 lg:min-h-[calc(100vh-4rem)] lg:pb-8 xl:min-h-[calc(100vh-5rem)] xl:pb-10">
+        <div class="w-full {% block auth_card_width %}max-w-[440px]{% endblock %}">
+          {% block auth_right %}{% endblock %}
+        </div>
+      </div>
+
+      <!-- Mobile & Tablet Footer & Legal Links -->
+      <footer class="mx-auto mt-auto flex w-full max-w-[480px] flex-wrap items-center justify-between gap-3 pt-6 text-xs text-slate-500 lg:hidden">
+        <span>&copy; 2026 BIZNEX</span>
+        <div class="flex items-center gap-4">
+          <a href="#terms" data-legal-modal="terms" class="font-semibold text-slate-600 hover:text-biznex-700">Terms</a>
+          <a href="#privacy" data-legal-modal="privacy" class="font-semibold text-slate-600 hover:text-biznex-700">Privacy</a>
+        </div>
+      </footer>
+    </main>
+  </div>
+</div>
+
+<!-- Legal Information Modal (Terms & Privacy) -->
+<div
+  id="biznexLegalModal"
+  class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="legalModalTitle"
+>
+  <div class="w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl">
+    <div class="flex items-center justify-between gap-4 border-b border-slate-100 pb-4">
+      <h2 id="legalModalTitle" class="text-lg font-extrabold text-biznex-950">BIZNEX Notice</h2>
+      <button
+        type="button"
+        data-legal-close
+        class="grid h-8 w-8 place-items-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+        aria-label="Close modal"
+      >
+        <i class="bi bi-x-lg" aria-hidden="true"></i>
+      </button>
+    </div>
+    <p id="legalModalBody" class="mt-4 text-sm leading-6 text-slate-600"></p>
+    <div class="mt-6 flex justify-end">
+      <button
+        type="button"
+        data-legal-close
+        class="tw-btn-primary rounded-xl px-5 py-2.5 text-sm font-bold text-white"
+      >
+        Close
+      </button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+  <script src="{% static 'js/core/csrf.js' %}"></script>
+  <script src="{% static 'js/core/notification.js' %}"></script>
+  <script src="{% static 'js/core/http.js' %}"></script>
+  <script src="{% static 'js/core/validation.js' %}"></script>
+  <script src="{% static 'js/core/form-utils.js' %}"></script>
+  <script src="{% static 'js/authentication/password-toggle.js' %}"></script>
+  <script src="{% static 'js/authentication/auth-validation.js' %}"></script>
+  <script src="{% static 'js/authentication/login.js' %}"></script>
+  {% block auth_scripts %}{% endblock %}
+{% endblock %}

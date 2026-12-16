@@ -1,120 +1,527 @@
 {% extends 'base.html' %}
+{% load static %}
 {% block title %}Dashboard | BIZNEX{% endblock %}
 {% block nav_dashboard %}active{% endblock %}
 {% block content %}
-<section class="network-welcome" aria-labelledby="dashboardWelcome">
-  <div>
-    <span class="dashboard-eyebrow"><i class="bi bi-globe2 me-1"></i> Your business network</span>
-    <h1 id="dashboardWelcome">Hello, {{ user.first_name|default:user.username }}</h1>
-    <p>Build stronger connections, share opportunities and keep your network moving.</p>
-  </div>
-  <div class="network-welcome-actions">
-    <a href="{% url 'member_list' %}" class="btn btn-light"><i class="bi bi-people me-1"></i>Meet members</a>
-    <a href="{% url 'meeting_create' %}" class="btn btn-light"><i class="bi bi-calendar-plus me-1"></i>Schedule meeting</a>
-    <a href="{% url 'referral_create' %}" class="btn btn-primary"><i class="bi bi-plus-lg me-1"></i>Give a referral</a>
-  </div>
-</section>
+<link href="{% static 'css/dashboard.css' %}?v=1" rel="stylesheet">
 
-<div class="network-section-heading"><div><span class="dashboard-eyebrow">Chapter activity</span><h2>Network at a glance</h2></div><a href="{% url 'reports' %}" class="network-text-link">View reports <i class="bi bi-arrow-right"></i></a></div>
-
-<section aria-label="Organization overview" class="dashboard-stat-grid row g-3 mb-3">
-  <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon"><i class="bi bi-buildings"></i></div><h3><span data-stat="organizations">{{ org_count }}</span></h3><p>Organizations</p></div></div>
-  <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon"><i class="bi bi-building-check"></i></div><h3><span data-stat="active_organizations">{{ active_org_count }}</span></h3><p>Active organizations</p></div></div>
-  <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon"><i class="bi bi-people"></i></div><h3><span data-stat="members">{{ member_count }}</span></h3><p>Total members</p></div></div>
-  <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon"><i class="bi bi-person-check"></i></div><h3><span data-stat="active_members">{{ active_member_count }}</span></h3><p>Active members</p></div></div>
-</section>
-
-<section aria-label="Networking performance" class="row g-3 mb-3">
-  <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon"><i class="bi bi-arrow-left-right"></i></div><h3><span data-stat="referrals">{{ referral_count }}</span></h3><p>Referrals</p></div></div>
-  <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon"><i class="bi bi-graph-up-arrow"></i></div><h3><span data-stat="referral_conversion_rate" data-suffix="%">{{ referral_conversion_rate }}</span>%</h3><p>Referral conversion</p></div></div>
-  <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon"><i class="bi bi-hourglass-split"></i></div><h3><span data-stat="pending_referrals">{{ pending_referrals }}</span></h3><p>Pending referrals</p></div></div>
-  <div class="col-sm-6 col-xl-3"><div class="stat-card"><div class="stat-icon"><i class="bi bi-calendar-check"></i></div><h3><span data-stat="upcoming_meetings">{{ meeting_count }}</span></h3><p>Upcoming meetings</p></div></div>
-</section>
-
-<section aria-label="Business activity" class="row g-3 mb-3">
-  <div class="col-sm-6 col-xl-4"><div class="stat-card"><h3><span data-stat="upcoming_events">{{ upcoming_event_count }}</span></h3><p>Upcoming events</p></div></div>
-  <div class="col-sm-6 col-xl-4"><div class="stat-card"><h3><span data-stat="visitors">{{ visitor_count }}</span></h3><p>Total visitors</p></div></div>
-  <div class="col-sm-6 col-xl-4"><div class="stat-card"><h3><span data-stat="leads">{{ lead_count }}</span></h3><p>CRM leads</p></div></div>
-</section>
-
-<div class="row g-3">
-  <div class="col-lg-7">
-    <section class="panel h-100" aria-labelledby="analyticsHeading">
-      <div class="panel-title" id="analyticsHeading">Business analytics</div>
-      <div class="analytics-conversion">
-        <div class="d-flex justify-content-between gap-2"><span>Referral conversion</span><strong>{{ successful_referrals }} of {{ referral_count }} · {{ referral_conversion_rate }}%</strong></div>
-        <div class="progress mt-2" role="progressbar" aria-label="Referral conversion rate" aria-valuenow="{{ referral_conversion_rate }}" aria-valuemin="0" aria-valuemax="100"><div class="progress-bar" style="width:{{ referral_conversion_rate }}%"></div></div>
+<div id="biznexDashboardRoot" class="biznex-dashboard" data-stats-url="{% url 'dashboard_stats' %}">
+  <!-- Header / Welcome Section -->
+  <section class="dash-card p-4 p-lg-4" aria-label="Dashboard welcome header">
+    <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3">
+      <div>
+        <span class="dashboard-eyebrow mb-1">Business network performance</span>
+        <h1 class="h2 fw-bold mb-2">Hello, {{ user.first_name|default:user.username }}</h1>
+        <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+          <span class="dash-meta-pill">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M9 22v-4h6v4M8 6h.01M16 6h.01M8 10h.01M16 10h.01M8 14h.01M16 14h.01"/></svg>
+            {% if scope.primary_org %}
+              {{ scope.primary_org.name }}{% if org_count > 1 %} (+{{ org_count|add:"-1" }} more){% endif %}
+            {% else %}
+              No active organization
+            {% endif %}
+          </span>
+          {% if scope.chapter_name %}
+            <span class="dash-meta-pill">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+              {{ scope.chapter_name }}
+            </span>
+          {% endif %}
+          <span class="dash-meta-pill">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            {{ scope.role_label }}
+          </span>
+          <span class="dash-meta-pill">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+            {{ today_display }}
+          </span>
+        </div>
+        <p class="small text-muted mb-0">
+          Track referrals, closed deal value, visitor engagement, and scheduled meetings across your authorized BIZNEX workspace.
+        </p>
       </div>
-      <h3 class="analytics-subtitle">Monthly referrals</h3>
-      {% for month in monthly_referrals %}
-      <div class="analytics-month"><span>{{ month.label }}</span><div class="analytics-track"><span style="width:{{ month.width }}%"></span></div><strong>{{ month.total }}</strong></div>
-      {% empty %}
-      <p class="text-muted mb-0">Referral activity will appear here when records are available.</p>
-      {% endfor %}
-    </section>
-  </div>
-  <div class="col-lg-5">
-    <section class="panel h-100" aria-labelledby="activityHeading">
-      <div class="panel-title" id="activityHeading">Recent activity</div>
-      {% for activity in recent_activity %}
-      <div class="activity-row">
-        <span class="activity-dot" aria-hidden="true"><i class="bi bi-bell"></i></span>
-        <div class="min-w-0">
-          {% if activity.link %}<a href="{{ activity.link }}"><strong>{{ activity.title }}</strong></a>{% else %}<strong>{{ activity.title }}</strong>{% endif %}
-          <div class="small text-muted">{{ activity.message }}</div>
-          <time class="small text-muted" datetime="{{ activity.created_at|date:'c' }}">{{ activity.created_at|date:'M j, Y · H:i' }}</time>
+      <div class="dashboard-actions d-flex flex-wrap gap-2 shrink-0">
+        <a href="{% url 'ai_assistant' %}" class="btn btn-light"><i class="bi bi-stars me-1"></i>Ask BIZNEX AI</a>
+        <a href="{% url 'referral_create' %}" class="btn btn-primary"><i class="bi bi-plus-lg me-1"></i>Create referral</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- Reporting Period Controls + Main Performance Analytics & 8 KPI Cards -->
+  <section class="dash-card p-4" aria-labelledby="performanceOverviewHeading">
+    <div class="d-flex flex-column flex-xl-row justify-content-between align-items-xl-center gap-3 pb-3 mb-3 border-bottom" style="border-color: var(--border-default) !important;">
+      <div>
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+          <h2 id="performanceOverviewHeading" class="h5 fw-bold mb-0">Business Performance Analytics</h2>
+          <span class="dash-badge" data-kpi="period_badge">{{ period_label }}</span>
+        </div>
+        <div class="dash-metric-tabs mt-2" role="group" aria-label="Select chart metric">
+          <button type="button" class="dash-metric-tab is-active" data-metric="referrals_given" aria-pressed="true">Referrals Given</button>
+          <button type="button" class="dash-metric-tab" data-metric="referrals_received" aria-pressed="false">Referrals Received</button>
+          <button type="button" class="dash-metric-tab" data-metric="revenue_received" aria-pressed="false">Revenue Received</button>
+          <button type="button" class="dash-metric-tab" data-metric="meetings_completed" aria-pressed="false">Meetings Completed</button>
         </div>
       </div>
-      {% empty %}
-      <p class="text-muted mb-0">No recent activity.</p>
-      {% endfor %}
-    </section>
-  </div>
-  <div class="col-lg-7">
-    <section class="panel h-100" aria-labelledby="referralsHeading">
-      <div class="panel-heading-row"><div class="panel-title" id="referralsHeading">Recent referrals</div><a href="{% url 'referral_list' %}" class="network-text-link">View all <i class="bi bi-arrow-right"></i></a></div>
-      {% for referral in recent_referrals %}
-      <a class="referral-activity-row" href="{% url 'referral_detail' referral.pk %}">
-        <span class="referral-activity-icon"><i class="bi bi-arrow-left-right"></i></span>
-        <span class="referral-activity-copy"><strong>{{ referral.title }}</strong><small>{{ referral.sender.get_full_name|default:referral.sender.username }} <i class="bi bi-arrow-right-short"></i> {{ referral.recipient.get_full_name|default:referral.recipient.username }}</small></span>
-        <span class="referral-status status-{{ referral.status }}">{{ referral.get_status_display }}</span>
-      </a>
-      {% empty %}
-      <div class="network-empty-state"><i class="bi bi-arrow-left-right"></i><p>No referrals yet. Share your first opportunity with your network.</p><a href="{% url 'referral_create' %}" class="btn btn-sm btn-primary">Create referral</a></div>
-      {% endfor %}
-    </section>
-  </div>
-  <div class="col-lg-6">
-    <section class="panel h-100" aria-labelledby="meetingsHeading">
-      <div class="panel-title" id="meetingsHeading">Upcoming meetings</div>
-      {% for meeting in upcoming_meetings %}
-      <div class="d-flex justify-content-between gap-3 border-bottom py-2">
-        <div><strong>{{ meeting.title }}</strong><div class="small text-muted">{{ meeting.location|default:'Location TBD' }}</div></div>
-        <div class="small text-muted text-end">{{ meeting.date }} · {{ meeting.time|time:'H:i' }}</div>
+
+      <div class="d-flex flex-column align-items-xl-end gap-2">
+        <div class="dash-period-group" role="group" aria-label="Reporting period filter">
+          {% for key, label in valid_periods.items %}
+            <button
+              type="button"
+              class="dash-period-btn {% if period == key %}is-active{% endif %}"
+              data-period="{{ key }}"
+              aria-pressed="{% if period == key %}true{% else %}false{% endif %}"
+            >
+              {{ label }}
+            </button>
+          {% endfor %}
+        </div>
+        <div id="dashboardPeriodLoader" class="small text-muted d-none" role="status" aria-live="polite">
+          <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>Updating metrics...
+        </div>
       </div>
-      {% empty %}
-      <p class="text-muted mb-0">No upcoming meetings. <a href="{% url 'meeting_create' %}">Schedule one</a>.</p>
-      {% endfor %}
-    </section>
-  </div>
-  <div class="col-lg-6">
-    <section class="panel h-100" aria-labelledby="eventsHeading">
-      <div class="panel-title" id="eventsHeading">Upcoming events</div>
-      {% for event in upcoming_events_list %}
-      <div class="d-flex justify-content-between gap-3 border-bottom py-2">
-        <div><strong>{{ event.title }}</strong><div class="small text-muted">{{ event.location|default:'Location TBD' }}</div></div>
-        <div class="small text-muted text-end">{{ event.date }} · {{ event.time|time:'H:i' }}</div>
+    </div>
+
+    <div id="dashboardPeriodError" class="alert alert-danger py-2 px-3 small d-none" role="alert"></div>
+
+    <div class="row g-3 align-items-stretch">
+      <!-- Left: Interactive Monthly Trend Chart -->
+      <div class="col-12 col-xl-5">
+        <div class="dash-chart-box h-100">
+          <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
+            <strong id="dashboardChartTitle" class="small">Referrals Given</strong>
+            <span id="dashboardChartTotal" class="small text-muted">0 total in period</span>
+          </div>
+
+          <div class="dash-chart-svg-wrap">
+            <svg id="dashboardPerformanceSvg" viewBox="0 0 620 280" preserveAspectRatio="xMidYMid meet" class="w-100 h-100" role="img" aria-label="Monthly business performance trend chart"></svg>
+            <div id="dashboardChartTooltip" class="dash-chart-tooltip d-none"></div>
+            <div id="dashboardChartEmpty" class="dash-chart-empty {% if chart_data.has_records %}d-none{% endif %}">
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="text-muted mb-2" aria-hidden="true"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
+              <p class="small fw-semibold mb-1">No performance records in this period</p>
+              <p class="small text-muted mb-0">Create a referral, record a won lead, or complete a meeting to see monthly trends.</p>
+            </div>
+          </div>
+
+          <div class="row g-2 pt-2 border-top" style="border-color: var(--border-default) !important;">
+            <div class="col-6">
+              <div class="small text-muted">Referral conversion</div>
+              <strong class="small" data-kpi="conversion_rate">{{ metrics.referral_conversion_rate }}%</strong>
+            </div>
+            <div class="col-6 text-end">
+              <div class="small text-muted">Active CRM deals</div>
+              <strong class="small">{{ metrics.leads_count }} lead{{ metrics.leads_count|pluralize }}</strong>
+            </div>
+          </div>
+        </div>
       </div>
-      {% empty %}
-      <p class="text-muted mb-0">No upcoming events in your organizations.</p>
-      {% endfor %}
-    </section>
+
+      <!-- Right: 8 Business Statistics Cards -->
+      <div class="col-12 col-xl-7">
+        <div class="row g-3 h-100">
+          <!-- 1. Revenue Received to My Business -->
+          <div class="col-12 col-sm-6 col-lg-3 col-xl-6">
+            <article class="dash-kpi-card h-100">
+              <div>
+                <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                  <span class="small fw-semibold text-muted">Revenue Received to My Business</span>
+                  <span class="dash-kpi-icon" aria-hidden="true">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+                  </span>
+                </div>
+                <div class="dash-kpi-value" data-kpi="revenue_received">{{ metrics.revenue_received_display }}</div>
+                <div class="small text-muted mt-1"><span data-kpi="won_deals_count">{{ metrics.won_deals_count }} won deal{{ metrics.won_deals_count|pluralize }}</span> · Currency not configured</div>
+              </div>
+              <div class="dash-kpi-actions">
+                <a href="{% url 'lead_create' %}" class="dash-kpi-link is-primary">Add Deal</a>
+                <a href="{% url 'lead_list' %}" class="dash-kpi-link is-secondary">Review</a>
+              </div>
+            </article>
+          </div>
+
+          <!-- 2. Referrals Received -->
+          <div class="col-12 col-sm-6 col-lg-3 col-xl-6">
+            <article class="dash-kpi-card h-100">
+              <div>
+                <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                  <span class="small fw-semibold text-muted">Referrals Received</span>
+                  <span class="dash-kpi-icon" aria-hidden="true">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>
+                  </span>
+                </div>
+                <div class="dash-kpi-value" data-kpi="referrals_received">{{ metrics.referrals_received }}</div>
+                <div class="small text-muted mt-1">Qualified introductions in scope</div>
+              </div>
+              <div class="dash-kpi-actions">
+                <a href="{% url 'referral_list' %}" class="dash-kpi-link is-primary">Track Online</a>
+              </div>
+            </article>
+          </div>
+
+          <!-- 3. Referrals Given -->
+          <div class="col-12 col-sm-6 col-lg-3 col-xl-6">
+            <article class="dash-kpi-card is-highlight h-100">
+              <div>
+                <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                  <span class="small fw-semibold text-muted">Referrals Given</span>
+                  <span class="dash-kpi-icon" aria-hidden="true">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+                  </span>
+                </div>
+                <div class="dash-kpi-value" data-kpi="referrals_given">{{ metrics.referrals_given }}</div>
+                <div class="small text-muted mt-1">Conversion: <strong data-kpi="conversion_rate">{{ metrics.referral_conversion_rate }}%</strong></div>
+              </div>
+              <div class="dash-kpi-actions">
+                <a href="{% url 'referral_create' %}" class="dash-kpi-link is-primary">Submit</a>
+                <a href="{% url 'referral_list' %}" class="dash-kpi-link is-secondary">Review</a>
+              </div>
+            </article>
+          </div>
+
+          <!-- 4. TYFCB Given (Honest unavailable state) -->
+          <div class="col-12 col-sm-6 col-lg-3 col-xl-6">
+            <article class="dash-kpi-card h-100">
+              <div>
+                <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                  <span class="small fw-semibold text-muted">TYFCB Given</span>
+                  <span class="dash-kpi-icon" aria-hidden="true">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 17a1 1 0 0 1-1 1H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4a1 1 0 0 1 1 1z"/><path d="M13 7a1 1 0 0 1 1-1h4a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-4a1 1 0 0 1-1-1z"/></svg>
+                  </span>
+                </div>
+                <div class="dash-kpi-value is-muted">Unavailable</div>
+                <div class="small text-muted mt-1">Dedicated TYFCB slips are not configured in BIZNEX models.</div>
+              </div>
+              <div class="dash-kpi-actions">
+                <a href="{% url 'lead_list' %}" class="dash-kpi-link is-secondary">View CRM Deals</a>
+              </div>
+            </article>
+          </div>
+
+          <!-- 5. Visitors -->
+          <div class="col-12 col-sm-6 col-lg-3 col-xl-6">
+            <article class="dash-kpi-card h-100">
+              <div>
+                <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                  <span class="small fw-semibold text-muted">Visitors</span>
+                  <span class="dash-kpi-icon" aria-hidden="true">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/></svg>
+                  </span>
+                </div>
+                <div class="dash-kpi-value" data-kpi="visitors">{{ metrics.visitors }}</div>
+                <div class="small text-muted mt-1">Registered event visitors</div>
+              </div>
+              <div class="dash-kpi-actions">
+                <a href="{% url 'visitor_create' %}" class="dash-kpi-link is-primary">Add Visitor</a>
+                <a href="{% url 'visitor_list' %}" class="dash-kpi-link is-secondary">Portal</a>
+              </div>
+            </article>
+          </div>
+
+          <!-- 6. One-to-One Meetings -->
+          <div class="col-12 col-sm-6 col-lg-3 col-xl-6">
+            <article class="dash-kpi-card h-100">
+              <div>
+                <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                  <span class="small fw-semibold text-muted">One-to-One Meetings</span>
+                  <span class="dash-kpi-icon" aria-hidden="true">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                  </span>
+                </div>
+                <div class="dash-kpi-value" data-kpi="one_to_one_meetings">{{ metrics.one_to_one_meetings }}</div>
+                <div class="small text-muted mt-1" data-kpi="meetings_completed">{{ metrics.meetings_completed }} completed</div>
+              </div>
+              <div class="dash-kpi-actions">
+                <a href="{% url 'meeting_create' %}" class="dash-kpi-link is-primary">Schedule</a>
+                <a href="{% url 'meeting_list' %}" class="dash-kpi-link is-secondary">Review</a>
+              </div>
+            </article>
+          </div>
+
+          <!-- 7. CEUs (Honest unavailable state) -->
+          <div class="col-12 col-sm-6 col-lg-3 col-xl-6">
+            <article class="dash-kpi-card h-100">
+              <div>
+                <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                  <span class="small fw-semibold text-muted">CEUs</span>
+                  <span class="dash-kpi-icon" aria-hidden="true">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+                  </span>
+                </div>
+                <div class="dash-kpi-value is-muted">Unavailable</div>
+                <div class="small text-muted mt-1">Education credits (CEUs) are not tracked in BIZNEX models.</div>
+              </div>
+              <div class="dash-kpi-actions">
+                <a href="{% url 'reports' %}" class="dash-kpi-link is-secondary">View Reports</a>
+              </div>
+            </article>
+          </div>
+
+          <!-- 8. Pending Referrals -->
+          <div class="col-12 col-sm-6 col-lg-3 col-xl-6">
+            <article class="dash-kpi-card h-100">
+              <div>
+                <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                  <span class="small fw-semibold text-muted">Pending Referrals</span>
+                  <span class="dash-kpi-icon" aria-hidden="true">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                  </span>
+                </div>
+                <div class="dash-kpi-value" data-kpi="pending_referrals">{{ metrics.pending_referrals }}</div>
+                <div class="small text-muted mt-1">New, pending, or in-progress referrals</div>
+              </div>
+              <div class="dash-kpi-actions">
+                <a href="{% url 'referral_list' %}?status=pending" class="dash-kpi-link is-primary">Follow Up</a>
+              </div>
+            </article>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Quick Actions & Activity Shortcuts -->
+  <section class="dash-card p-4" aria-labelledby="quickActionsHeading">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <h2 id="quickActionsHeading" class="h6 fw-bold mb-0 text-uppercase" style="letter-spacing:.06em;">Quick Actions</h2>
+      <span class="small text-muted"><span data-stat="active_organizations">{{ active_org_count }}</span> active organization{{ active_org_count|pluralize }} · <span data-stat="active_members">{{ active_member_count }}</span> active member{{ active_member_count|pluralize }}</span>
+    </div>
+    <div class="row g-2">
+      <div class="col-6 col-md-4 col-xl-3">
+        <a href="{% url 'referral_create' %}" class="dash-quick-btn">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+          <span>Create Referral</span>
+        </a>
+      </div>
+      <div class="col-6 col-md-4 col-xl-3">
+        <a href="{% url 'referral_list' %}" class="dash-quick-btn">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+          <span>Review Referrals</span>
+        </a>
+      </div>
+      <div class="col-6 col-md-4 col-xl-3">
+        <a href="{% url 'referral_list' %}?status=pending" class="dash-quick-btn">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+          <span>Track Pending Referrals</span>
+        </a>
+      </div>
+      <div class="col-6 col-md-4 col-xl-3">
+        <a href="{% url 'lead_create' %}" class="dash-quick-btn">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+          <span>Submit Revenue / Deal</span>
+        </a>
+      </div>
+      <div class="col-6 col-md-4 col-xl-3">
+        <a href="{% url 'visitor_create' %}" class="dash-quick-btn">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/></svg>
+          <span>Add Visitor</span>
+        </a>
+      </div>
+      <div class="col-6 col-md-4 col-xl-3">
+        <a href="{% url 'meeting_create' %}" class="dash-quick-btn">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+          <span>Schedule 1-to-1 Meeting</span>
+        </a>
+      </div>
+      <div class="col-6 col-md-4 col-xl-3">
+        <a href="{% url 'meeting_list' %}" class="dash-quick-btn">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>
+          <span>View Upcoming Meetings</span>
+        </a>
+      </div>
+      <div class="col-6 col-md-4 col-xl-3">
+        <a href="{% url 'event_list' %}" class="dash-quick-btn">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/></svg>
+          <span>View Upcoming Events</span>
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <!-- Lower Two-Column Section: Profile Optimization + Upcoming Meetings & Events -->
+  <div class="row g-3">
+    <div class="col-12 col-lg-5">
+      <section class="dash-card p-4 h-100 d-flex flex-column justify-content-between" aria-labelledby="profileOptHeading">
+        <div>
+          <div class="d-flex justify-content-between align-items-start gap-2 mb-3">
+            <div>
+              <h2 id="profileOptHeading" class="h5 fw-bold mb-1">Profile Optimization</h2>
+              <p class="small text-muted mb-0">
+                {{ profile_optimization.completed_count }} of {{ profile_optimization.total_count }} core networking fields completed
+              </p>
+            </div>
+            <a href="{% url 'profile' %}" class="btn btn-primary btn-sm">Edit Profile</a>
+          </div>
+
+          <div class="d-flex flex-column flex-sm-row align-items-center gap-4 my-3">
+            <div class="text-center shrink-0">
+              <svg width="150" height="90" viewBox="0 0 150 90" role="img" aria-label="Profile completion {{ profile_optimization.percentage }} percent">
+                <path d="M 15 75 A 60 60 0 0 1 135 75" fill="none" stroke="var(--border-default)" stroke-width="14" stroke-linecap="round"/>
+                <path
+                  d="M 15 75 A 60 60 0 0 1 135 75"
+                  fill="none"
+                  stroke="{% if profile_optimization.percentage >= 80 %}var(--success){% else %}var(--accent-primary){% endif %}"
+                  stroke-width="14"
+                  stroke-linecap="round"
+                  stroke-dasharray="188.5"
+                  style="stroke-dashoffset: calc(188.5 - (188.5 * {{ profile_optimization.percentage }} / 100));"
+                />
+                <text x="75" y="72" text-anchor="middle" fill="var(--text-primary)" font-size="22" font-weight="800">{{ profile_optimization.percentage }}%</text>
+              </svg>
+            </div>
+            <div>
+              {% if profile_optimization.percentage == 100 %}
+                <p class="fw-bold mb-1">Profile Complete</p>
+                <p class="small text-muted mb-0">Your profile and business details are ready for chapter discovery and referrals.</p>
+              {% else %}
+                <p class="fw-bold mb-1">Complete your profile</p>
+                <p class="small text-muted mb-0">Add missing contact and business details so members can discover and refer your services.</p>
+              {% endif %}
+            </div>
+          </div>
+
+          <div class="mb-3">
+            <div class="small fw-bold mb-1">Completed</div>
+            <div class="d-flex flex-wrap gap-1">
+              {% for field in profile_optimization.completed_fields %}
+                <span class="dash-field-chip is-done"><i class="bi bi-check2"></i>{{ field }}</span>
+              {% empty %}
+                <span class="small text-muted">No fields completed yet.</span>
+              {% endfor %}
+            </div>
+          </div>
+
+          {% if profile_optimization.missing_fields %}
+            <div>
+              <div class="small fw-bold mb-1">Missing</div>
+              <div class="d-flex flex-wrap gap-1">
+                {% for field in profile_optimization.missing_fields %}
+                  <span class="dash-field-chip is-missing"><i class="bi bi-dash-circle"></i>{{ field }}</span>
+                {% endfor %}
+              </div>
+            </div>
+          {% endif %}
+        </div>
+      </section>
+    </div>
+
+    <div class="col-12 col-lg-7">
+      <section class="dash-card p-4 h-100 d-flex flex-column justify-content-between" aria-labelledby="upcomingCombinedHeading">
+        <div>
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <h2 id="upcomingCombinedHeading" class="h5 fw-bold mb-0">Upcoming Meetings &amp; Events</h2>
+            <div class="d-flex gap-3 small fw-semibold">
+              <a href="{% url 'meeting_list' %}">View All Meetings</a>
+              <a href="{% url 'event_list' %}">View All Events</a>
+            </div>
+          </div>
+
+          {% if upcoming_items %}
+            <div class="row g-2">
+              {% for item in upcoming_items %}
+                <div class="col-12 col-md-6">
+                  <article class="dash-upcoming-card h-100">
+                    <div>
+                      <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
+                        <span class="dash-badge">{{ item.kind_label }}</span>
+                        <span class="small fw-semibold text-muted">{{ item.status }}</span>
+                      </div>
+                      <h3 class="h6 fw-bold mb-1">{{ item.title }}</h3>
+                      <div class="small text-muted mb-1">
+                        <i class="bi bi-calendar3 me-1"></i>{{ item.date_display }} · {{ item.time_display }}
+                      </div>
+                      <div class="small text-muted mb-1">
+                        <i class="bi bi-geo-alt me-1"></i>{{ item.location }}
+                      </div>
+                      <div class="small text-muted">
+                        <i class="bi bi-buildings me-1"></i>{{ item.organization }}
+                      </div>
+                    </div>
+                    <div class="pt-2">
+                      <a href="{{ item.detail_url }}" class="btn btn-primary btn-sm w-100">View Details</a>
+                    </div>
+                  </article>
+                </div>
+              {% endfor %}
+            </div>
+          {% else %}
+            <div class="text-center py-5">
+              <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="text-muted mb-2" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+              <p class="fw-semibold mb-1">No upcoming meetings or events</p>
+              <p class="small text-muted mb-3">Schedule a one-to-one meeting or create a chapter event to see it here.</p>
+              <div class="d-flex justify-content-center gap-2 flex-wrap">
+                <a href="{% url 'meeting_create' %}" class="btn btn-primary btn-sm">Schedule Meeting</a>
+                <a href="{% url 'event_create' %}" class="btn btn-light btn-sm">Create Event</a>
+              </div>
+            </div>
+          {% endif %}
+        </div>
+      </section>
+    </div>
   </div>
-  <div class="col-12">
-    <section class="panel ai-recommendation-panel" aria-labelledby="aiRecommendationsHeading">
-      <div><div class="panel-title" id="aiRecommendationsHeading">AI business recommendations</div><p class="mb-0 text-muted">{{ ai_recommendation_status }}</p></div>
-      <a href="{% url 'ai_assistant' %}" class="btn btn-primary"><i class="bi bi-stars me-1"></i>Ask BIZNEX AI</a>
-    </section>
+
+  <!-- Recent Referrals, Recent Activity & AI Recommendation Summary -->
+  <div class="row g-3">
+    <div class="col-12 col-lg-6">
+      <section class="dash-card p-4 h-100" aria-labelledby="referralsHeading">
+        <div class="panel-heading-row">
+          <h2 id="referralsHeading" class="h6 fw-bold mb-0 text-uppercase" style="letter-spacing:.06em;">Recent Referrals</h2>
+          <a href="{% url 'referral_list' %}" class="network-text-link">View all <i class="bi bi-arrow-right"></i></a>
+        </div>
+        {% for referral in recent_referrals %}
+          <a class="referral-activity-row" href="{% url 'referral_detail' referral.pk %}">
+            <span class="referral-activity-icon"><i class="bi bi-arrow-left-right"></i></span>
+            <span class="referral-activity-copy">
+              <strong>{{ referral.title }}</strong>
+              <small>{{ referral.sender.get_full_name|default:referral.sender.username }} <i class="bi bi-arrow-right-short"></i> {{ referral.recipient.get_full_name|default:referral.recipient.username }}</small>
+            </span>
+            <span class="referral-status status-{{ referral.status }}">{{ referral.get_status_display }}</span>
+          </a>
+        {% empty %}
+          <div class="network-empty-state">
+            <i class="bi bi-arrow-left-right"></i>
+            <p>No referrals yet. Share your first opportunity with your network.</p>
+            <a href="{% url 'referral_create' %}" class="btn btn-sm btn-primary">Create referral</a>
+          </div>
+        {% endfor %}
+      </section>
+    </div>
+
+    <div class="col-12 col-lg-6">
+      <section class="dash-card p-4 h-100" aria-labelledby="activityHeading">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <h2 id="activityHeading" class="h6 fw-bold mb-0 text-uppercase" style="letter-spacing:.06em;">Recent Activity</h2>
+          <a href="{% url 'notification_list' %}" class="small fw-semibold">All notifications</a>
+        </div>
+        {% for activity in recent_activity %}
+          <div class="activity-row">
+            <span class="activity-dot" aria-hidden="true"><i class="bi bi-bell"></i></span>
+            <div class="min-w-0">
+              {% if activity.link %}<a href="{{ activity.link }}"><strong>{{ activity.title }}</strong></a>{% else %}<strong>{{ activity.title }}</strong>{% endif %}
+              <div class="small text-muted">{{ activity.message }}</div>
+              <time class="small text-muted" datetime="{{ activity.created_at|date:'c' }}">{{ activity.created_at|date:'M j, Y · H:i' }}</time>
+            </div>
+          </div>
+        {% empty %}
+          <p class="small text-muted mb-0">No recent activity.</p>
+        {% endfor %}
+      </section>
+    </div>
+
+    <div class="col-12">
+      <section class="dash-card p-4 ai-recommendation-panel" aria-labelledby="aiRecommendationsHeading">
+        <div>
+          <h2 id="aiRecommendationsHeading" class="h6 fw-bold mb-1 text-uppercase" style="letter-spacing:.06em;">AI Business Recommendations</h2>
+          <p class="small text-muted mb-0">{{ ai_recommendation_status }}</p>
+        </div>
+        <a href="{% url 'ai_assistant' %}" class="btn btn-primary shrink-0"><i class="bi bi-stars me-1"></i>Ask BIZNEX AI</a>
+      </section>
+    </div>
   </div>
 </div>
+
+{{ dashboard_bootstrap|json_script:"dashboardBootstrapData" }}
+{% endblock %}
+
+{% block scripts %}
+  <script src="{% static 'js/dashboard.js' %}?v=1"></script>
 {% endblock %}

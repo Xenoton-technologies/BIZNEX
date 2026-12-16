@@ -1,0 +1,10 @@
+<p
+  {% if id %}id="{{ id }}"{% endif %}
+  data-field-error-for="{{ for_field|default:'' }}"
+  class="mt-1.5 flex items-center gap-1.5 text-xs font-medium text-red-600 {{ extra_class|default:'' }} {% if not error %}hidden{% endif %}"
+  role="alert"
+  aria-live="polite"
+>
+  <i class="bi bi-exclamation-circle-fill shrink-0" aria-hidden="true"></i>
+  <span data-error-text>{% if error %}{{ error|striptags }}{% endif %}</span>
+</p>

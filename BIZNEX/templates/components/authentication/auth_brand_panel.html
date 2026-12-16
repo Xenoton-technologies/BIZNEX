@@ -1,0 +1,90 @@
+<div class="relative flex h-full w-full flex-col justify-between overflow-hidden bg-gradient-to-br from-biznex-950 via-biznex-900 to-biznex-800 p-5 text-white sm:p-8 lg:p-10 xl:p-12">
+  <!-- Ambient Background Accents -->
+  <div class="pointer-events-none absolute -right-24 -top-24 h-80 w-80 rounded-full bg-gold-500/15 blur-3xl" aria-hidden="true"></div>
+  <div class="pointer-events-none absolute -bottom-28 -left-20 h-80 w-80 rounded-full bg-biznex-600/25 blur-3xl" aria-hidden="true"></div>
+
+  <!-- Top Brand Header -->
+  <div class="relative z-10 flex items-center justify-between gap-3">
+    <a href="{% url 'login' %}" class="auth-brand" aria-label="BIZNEX sign in">
+      <span class="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-gold-500 to-biznex-600 text-lg font-black text-biznex-950 shadow-lg sm:h-11 sm:w-11 sm:text-xl">B</span>
+      <div class="flex flex-col">
+        <strong class="text-lg font-black tracking-tight text-white sm:text-xl">BIZNEX</strong>
+        <small class="text-[10px] font-semibold uppercase tracking-[0.16em] text-biznex-100/80 sm:text-[11px]">Business Network</small>
+      </div>
+    </a>
+    <a href="/" class="auth-overview-btn inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/40 bg-white/15 px-3 py-1.5 text-xs font-semibold text-white no-underline transition hover:bg-white/25 hover:text-white focus:outline-none focus:ring-2 focus:ring-white/80 active:bg-white/30 sm:px-3.5">
+      <i class="bi bi-arrow-left text-xs" aria-hidden="true"></i>
+      <span>Overview</span>
+    </a>
+  </div>
+
+  <!-- Welcome Headline, Networking Description & Original Visual -->
+  <div class="relative z-10 my-auto pt-5 pb-1 sm:py-6 lg:py-8">
+    <span class="inline-flex items-center gap-2 rounded-full border border-gold-500/30 bg-white/10 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.16em] text-gold-100 sm:px-3.5 sm:py-1.5 sm:text-[11px]">
+      <span class="h-2 w-2 rounded-full bg-gold-500" aria-hidden="true"></span>
+      Trusted Networking Platform
+    </span>
+
+    <h2 class="mt-4 text-2xl font-black leading-[1.15] tracking-tight text-white sm:mt-5 sm:text-3xl xl:text-4xl">
+      Build trusted relationships that drive measurable growth.
+    </h2>
+
+    <p class="mt-3 max-w-md text-sm leading-6 text-biznex-100/85 sm:mt-4">
+      Connect verified members, exchange qualified business referrals, manage leads, and coordinate chapter meetings inside one organization-scoped workspace.
+    </p>
+
+    <!-- Original BIZNEX Network Ecosystem Illustration Card -->
+    <div class="mt-6 hidden rounded-2xl border border-white/15 bg-white/10 p-5 shadow-xl backdrop-blur-md md:block lg:mt-7">
+      <div class="flex items-center justify-between gap-3 border-b border-white/10 pb-3.5">
+        <div class="flex items-center gap-2.5">
+          <span class="grid h-9 w-9 place-items-center rounded-xl bg-gold-500/20 text-gold-100">
+            <i class="bi bi-diagram-3-fill text-base" aria-hidden="true"></i>
+          </span>
+          <div>
+            <p class="text-xs font-bold uppercase tracking-wider text-gold-100">Connected Ecosystem</p>
+            <p class="text-xs text-white/75">Role-scoped access across your chapters</p>
+          </div>
+        </div>
+        <span class="rounded-full bg-emerald-400/20 px-2.5 py-1 text-[11px] font-bold text-emerald-200">Active</span>
+      </div>
+
+      <div class="mt-4 grid grid-cols-3 gap-2">
+        <div class="rounded-xl border border-white/10 bg-biznex-950/40 p-2.5">
+          <i class="bi bi-buildings text-base text-gold-500" aria-hidden="true"></i>
+          <p class="mt-2 text-[11px] font-bold text-white">Organizations</p>
+          <p class="mt-0.5 text-[11px] text-white/70">Isolated chapters</p>
+        </div>
+        <div class="rounded-xl border border-white/10 bg-biznex-950/40 p-2.5">
+          <i class="bi bi-arrow-left-right text-base text-gold-500" aria-hidden="true"></i>
+          <p class="mt-2 text-[11px] font-bold text-white">Referrals</p>
+          <p class="mt-0.5 text-[11px] text-white/70">Tracked outcomes</p>
+        </div>
+        <div class="rounded-xl border border-white/10 bg-biznex-950/40 p-2.5">
+          <i class="bi bi-calendar-check text-base text-gold-500" aria-hidden="true"></i>
+          <p class="mt-2 text-[11px] font-bold text-white">Meetings</p>
+          <p class="mt-0.5 text-[11px] text-white/70">Conflict-free sync</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Announcement Section -->
+    <div class="mt-4 hidden items-start gap-3 rounded-2xl border border-gold-500/25 bg-biznex-950/55 px-4 py-3.5 lg:flex">
+      <span class="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-gold-500/20 text-gold-100">
+        <i class="bi bi-megaphone-fill text-xs" aria-hidden="true"></i>
+      </span>
+      <div class="text-xs leading-5 text-biznex-100/90">
+        <strong class="block font-bold text-white">Member Notice</strong>
+        Sign in with your BIZNEX username or registered email. Your dashboard permissions adapt automatically to your organization role.
+      </div>
+    </div>
+  </div>
+
+  <!-- Left Panel Footer with Terms & Privacy -->
+  <div class="relative z-10 hidden items-center justify-between gap-4 border-t border-white/15 pt-5 text-xs text-biznex-100/75 lg:flex">
+    <span>&copy; 2026 BIZNEX Platform</span>
+    <div class="flex items-center gap-4">
+      <a href="#terms" data-legal-modal="terms" class="font-semibold text-white/85 transition hover:text-white">Terms of Use</a>
+      <a href="#privacy" data-legal-modal="privacy" class="font-semibold text-white/85 transition hover:text-white">Privacy Policy</a>
+    </div>
+  </div>
+</div>

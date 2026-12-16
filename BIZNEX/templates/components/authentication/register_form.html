@@ -1,0 +1,55 @@
+{% comment %}
+Reusable Registration Form Partial
+Uses common components: alert, input_field, password_field, button (which includes loading)
+Preserves existing RegistrationForm field names: first_name, last_name, username, email, password, password_confirm
+{% endcomment %}
+<div id="registerPanel" class="tw-card rounded-2xl border border-slate-200/90 bg-white p-6 shadow-premium sm:p-9 {% if auth_mode != 'register' %}hidden{% endif %}">
+  <div class="mb-6">
+    <p class="text-xs font-extrabold uppercase tracking-[0.16em] text-biznex-700">Join the network</p>
+    <h1 class="mt-2 text-3xl font-black tracking-tight text-biznex-950 sm:text-4xl">Create an account</h1>
+    <p class="mt-2 text-sm leading-6 text-slate-600">
+      Join business communities and build trusted connections on BIZNEX.
+    </p>
+  </div>
+
+  {% if registration_form.non_field_errors %}
+    {% include 'components/common/alert.html' with id='registerAlert' type='error' message=registration_form.non_field_errors|striptags extra_class='mb-5' %}
+  {% else %}
+    {% include 'components/common/alert.html' with id='registerAlert' type='error' message='' extra_class='mb-5' %}
+  {% endif %}
+
+  <form method="post" action="{% url 'register' %}" class="space-y-4" id="registerForm" data-ajax-auth="register" novalidate>
+    {% csrf_token %}
+
+    <div class="grid gap-4 sm:grid-cols-2">
+      {% include 'components/common/input_field.html' with id='reg_first_name' name='first_name' label='First name' type='text' value=registration_form.first_name.value|default:'' placeholder='First name' autocomplete='given-name' icon='bi-person-badge' required=True error=registration_form.first_name.errors %}
+
+      {% include 'components/common/input_field.html' with id='reg_last_name' name='last_name' label='Last name' type='text' value=registration_form.last_name.value|default:'' placeholder='Last name' autocomplete='family-name' icon='bi-person-badge' required=True error=registration_form.last_name.errors %}
+    </div>
+
+    {% include 'components/common/input_field.html' with id='reg_username' name='username' label='Username' type='text' value=registration_form.username.value|default:'' placeholder='Choose a unique username' autocomplete='username' icon='bi-at' hint='Use letters, numbers, and underscores.' required=True error=registration_form.username.errors %}
+
+    {% include 'components/common/input_field.html' with id='reg_email' name='email' label='Email address' type='email' value=registration_form.email.value|default:'' placeholder='you@company.com' autocomplete='email' icon='bi-envelope' required=True error=registration_form.email.errors %}
+
+    <div class="grid gap-4 sm:grid-cols-2">
+      {% include 'components/common/password_field.html' with id='reg_password' name='password' label='Password' placeholder='Create password' autocomplete='new-password' icon='bi-lock' required=True error=registration_form.password.errors %}
+
+      {% include 'components/common/password_field.html' with id='reg_password_confirm' name='password_confirm' label='Confirm password' placeholder='Repeat password' autocomplete='new-password' icon='bi-shield-lock' required=True error=registration_form.password_confirm.errors %}
+    </div>
+
+    <div class="pt-2">
+      {% include 'components/common/button.html' with id='registerSubmit' type='submit' label='Create account' loading_label='Creating account...' variant='primary' icon='bi-arrow-right' %}
+    </div>
+  </form>
+
+  <p class="mt-7 border-t border-slate-100 pt-6 text-center text-sm text-slate-600">
+    Already a member?
+    <a
+      href="{% url 'login' %}"
+      data-auth-switch="login"
+      class="font-bold text-biznex-700 transition hover:text-biznex-900 hover:underline"
+    >
+      Sign in
+    </a>
+  </p>
+</div>

@@ -1,0 +1,27 @@
+{% comment %}
+Reusable Button Component (mirrors HTP BaseButton + buttonUtils)
+Parameters: id, type ('submit'|'button'|'reset'), label, loading_label, variant ('primary'|'secondary'|'ghost'), size ('md'|'lg'), full_width (bool), icon, href, disabled, extra_class
+{% endcomment %}
+{% if href %}
+  <a
+    {% if id %}id="{{ id }}"{% endif %}
+    href="{{ href }}"
+    class="inline-flex items-center justify-center gap-2 rounded-xl font-bold transition-all duration-150 focus:outline-none focus:ring-4 {% if full_width|default:True %}w-full{% endif %} {% if size == 'md' %}min-h-[42px] px-4 py-2.5 text-sm{% else %}min-h-[48px] px-5 py-3 text-sm{% endif %} {% if variant == 'secondary' %}border border-slate-300 bg-white text-slate-800 shadow-sm hover:bg-slate-50 focus:ring-slate-200{% elif variant == 'ghost' %}text-biznex-700 hover:bg-biznex-100/50 focus:ring-biznex-100{% else %}tw-btn-primary border border-transparent text-white shadow-card hover:-translate-y-0.5 focus:ring-biznex-100{% endif %} {{ extra_class|default:'' }}"
+  >
+    <span data-btn-label>{{ label }}</span>
+    {% if icon %}<i class="bi {{ icon }} text-base" aria-hidden="true"></i>{% endif %}
+  </a>
+{% else %}
+  <button
+    {% if id %}id="{{ id }}"{% endif %}
+    type="{{ type|default:'button' }}"
+    data-label="{{ label }}"
+    data-loading-label="{{ loading_label|default:'Processing...' }}"
+    {% if disabled %}disabled{% endif %}
+    class="inline-flex items-center justify-center gap-2 rounded-xl font-bold transition-all duration-150 focus:outline-none focus:ring-4 disabled:pointer-events-none disabled:opacity-60 {% if full_width|default:True %}w-full{% endif %} {% if size == 'md' %}min-h-[42px] px-4 py-2.5 text-sm{% else %}min-h-[48px] px-5 py-3 text-sm{% endif %} {% if variant == 'secondary' %}border border-slate-300 bg-white text-slate-800 shadow-sm hover:bg-slate-50 focus:ring-slate-200{% elif variant == 'ghost' %}text-biznex-700 hover:bg-biznex-100/50 focus:ring-biznex-100{% else %}tw-btn-primary border border-transparent text-white shadow-card hover:-translate-y-0.5 focus:ring-biznex-100{% endif %} {{ extra_class|default:'' }}"
+  >
+    {% include 'components/common/loading.html' with size='sm' data_attr='btn-spinner' hidden=True %}
+    <span data-btn-label>{{ label }}</span>
+    {% if icon %}<i class="bi {{ icon }} text-base" data-btn-icon aria-hidden="true"></i>{% endif %}
+  </button>
+{% endif %}

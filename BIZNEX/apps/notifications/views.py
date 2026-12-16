@@ -29,6 +29,10 @@ def notification_mark_all(request):
     return JsonResponse({'success': True, 'count': 0})
 
 
-@login_required
 def notification_count(request):
+    if not request.user.is_authenticated:
+        return JsonResponse(
+            {'detail': 'Authentication credentials were not provided.', 'authenticated': False},
+            status=401,
+        )
     return JsonResponse({'count': Notification.objects.filter(user=request.user, is_read=False).count()})

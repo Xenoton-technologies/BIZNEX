@@ -1,16 +1,17 @@
-from django.shortcuts import render
-
-# Create your views here.
+from django.contrib import messages
 from django.contrib.auth import login, logout
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.forms import AuthenticationForm
 from django.contrib.auth.models import User
 from django.contrib.auth.views import PasswordResetView
+from django import forms
 from django.http import JsonResponse
 from django.shortcuts import redirect, render
-from django.contrib import messages
-from django import forms
+from django.urls import reverse
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
+
+from apps.organizations.models import OrganizationMembership
 
 
 class RegistrationForm(forms.ModelForm):
@@ -60,6 +61,54 @@ class RegistrationForm(forms.ModelForm):
         return user
 
 
+def _resolve_user_role_summary(user):
+    """Derive the user's authoritative role strictly on the backend."""
+    profile = getattr(user, 'profile', None)
+    profile_role = getattr(profile, 'role', '')
+    if user.is_superuser or profile_role == 'super_admin':
+        return 'super_admin'
+    if profile_role == 'organization_admin' or OrganizationMembership.objects.filter(
+        user=user, is_active=True, role='admin',
+    ).exists():
+        return 'organization_admin'
+    return profile_role or 'member'
+
+
+def _resolve_post_login_redirect(request, user, next_url=None):
+    """Return a validated post-login destination based on backend role checks."""
+    if next_url and url_has_allowed_host_and_scheme(
+        next_url,
+        allowed_hosts={request.get_host()},
+        require_https=request.is_secure(),
+    ) and next_url.startswith('/'):
+        if next_url.startswith('/admin') and not (user.is_superuser or user.is_staff):
+            return reverse('dashboard')
+        return next_url
+    return reverse('dashboard')
+
+
+def _normalize_login_post_data(post_data):
+    """Allow login by unique email without bypassing Django's ModelBackend."""
+    data = post_data.copy()
+    identifier = (data.get('username') or '').strip()
+    if identifier and '@' in identifier and not User.objects.filter(username=identifier).exists():
+        matches = User.objects.filter(email__iexact=identifier)
+        if matches.count() == 1:
+            data['username'] = matches.first().username
+    return data
+
+
+def _extract_form_error_message(form):
+    """Return the first human-readable validation or authentication error."""
+    non_field = form.non_field_errors()
+    if non_field:
+        return str(non_field[0])
+    for errors in form.errors.values():
+        if errors:
+            return str(errors[0])
+    return 'Unable to sign in with the provided credentials.'
+
+
 def register(request):
     if request.user.is_authenticated:
         return redirect('dashboard')
@@ -70,32 +119,57 @@ def register(request):
         messages.success(request, 'Welcome to BIZNEX.')
         return redirect('dashboard')
     login_form = AuthenticationForm(request)
-    return render(request, 'accounts/auth_experience.html', {
+    return render(request, 'pages/authentication/register.html', {
         'form': form,
         'login_form': login_form,
         'registration_form': form,
         'auth_mode': 'register',
+        'next_url': request.POST.get('next') or request.GET.get('next', ''),
     })
 
 
 def login_view(request):
     if request.user.is_authenticated:
+        if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+            return JsonResponse({
+                'success': True,
+                'redirect_url': reverse('dashboard'),
+                'role': _resolve_user_role_summary(request.user),
+            })
         return redirect('dashboard')
-    form = AuthenticationForm(request, data=request.POST or None)
-    if request.method == 'POST' and form.is_valid():
-        login(request, form.get_user())
-        if not request.POST.get('remember'):
-            request.session.set_expiry(0)
-        next_url = request.POST.get('next') or request.GET.get('next')
-        if next_url and next_url.startswith('/'):
-            return redirect(next_url)
-        return redirect('dashboard')
+
+    post_data = _normalize_login_post_data(request.POST) if request.method == 'POST' else None
+    form = AuthenticationForm(request, data=post_data)
+    if request.method == 'POST':
+        if form.is_valid():
+            user = form.get_user()
+            login(request, user)
+            if not request.POST.get('remember'):
+                request.session.set_expiry(0)
+            next_url = request.POST.get('next') or request.GET.get('next')
+            target_url = _resolve_post_login_redirect(request, user, next_url)
+            if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+                return JsonResponse({
+                    'success': True,
+                    'redirect_url': target_url,
+                    'role': _resolve_user_role_summary(user),
+                })
+            return redirect(target_url)
+
+        if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+            return JsonResponse({
+                'success': False,
+                'message': _extract_form_error_message(form),
+                'errors': {field: list(errs) for field, errs in form.errors.items()},
+            }, status=400)
+
     registration_form = RegistrationForm()
-    return render(request, 'accounts/auth_experience.html', {
+    return render(request, 'pages/authentication/login.html', {
         'form': form,
         'registration_form': registration_form,
         'login_form': form,
         'auth_mode': 'login',
+        'next_url': request.POST.get('next') or request.GET.get('next', ''),
     })
 
 

@@ -1,0 +1,22 @@
+{% load static %}
+<span
+  {% if id %}id="{{ id }}"{% endif %}
+  {% if data_attr %}data-{{ data_attr }}="true"{% endif %}
+  class="inline-flex items-center gap-2 {{ extra_class|default:'' }} {% if hidden|default:True %}hidden{% endif %}"
+  role="status"
+  aria-live="polite"
+>
+  <svg
+    class="{% if size == 'sm' %}h-4 w-4{% elif size == 'lg' %}h-6 w-6{% else %}h-5 w-5{% endif %} animate-spin"
+    xmlns="http://www.w3.org/2000/svg"
+    fill="none"
+    viewBox="0 0 24 24"
+    aria-hidden="true"
+  >
+    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+  </svg>
+  {% if label %}
+    <span class="text-sm font-medium">{{ label }}</span>
+  {% endif %}
+</span>

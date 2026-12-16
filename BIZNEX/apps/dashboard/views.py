@@ -1,20 +1,17 @@
-from django.shortcuts import render, redirect
-from django.http import JsonResponse
-
-# Create your views here.
 from django.contrib.auth.decorators import login_required
+from django.db.models import Q
+from django.http import JsonResponse
+from django.shortcuts import redirect, render
 from django.utils import timezone
-from django.db.models import Count, Q
-from django.db.models.functions import TruncMonth
-from django.conf import settings as django_settings
-from apps.organizations.utils import accessible_organizations
-from apps.members.models import MemberProfile
-from apps.referrals.models import Referral
+
 from apps.crm.models import Lead
-from apps.meetings.models import Meeting
-from apps.notifications.models import Notification
 from apps.events.models import Visitor
-from apps.events.models import Event
+from apps.meetings.models import Meeting
+from apps.members.models import MemberProfile
+from apps.organizations.utils import accessible_organizations
+from apps.referrals.models import Referral
+
+from .services import VALID_PERIODS, build_dashboard_payload
 
 
 def landing(request):
@@ -25,78 +22,55 @@ def landing(request):
 
 @login_required
 def dashboard(request):
-    organizations = accessible_organizations(request.user)
-    member_ids = MemberProfile.objects.filter(organization__in=organizations)
-    referrals = Referral.objects.filter(organization__in=organizations)
-    leads = Lead.objects.filter(organization__in=organizations)
-    meetings = Meeting.objects.filter(organization__in=organizations)
-    events = Event.objects.filter(organization__in=organizations)
-    visitors = Visitor.objects.filter(event__organization__in=organizations)
-    today = timezone.localdate()
-    monthly_referrals = list(
-        referrals.annotate(month=TruncMonth('created_at'))
-        .values('month').annotate(total=Count('id')).order_by('-month')[:6]
-    )
-    monthly_referrals.reverse()
-    highest_monthly_referrals = max((item['total'] for item in monthly_referrals), default=0)
-    for item in monthly_referrals:
-        item['label'] = item['month'].strftime('%b %Y')
-        item['width'] = round(item['total'] * 100 / highest_monthly_referrals) if highest_monthly_referrals else 0
-    total_referrals = referrals.count()
-    successful_referrals = referrals.filter(status='converted').count()
-    if django_settings.AI_DEMO_MODE:
-        ai_recommendation_status = 'Demo mode is active; no live AI recommendations are being generated.'
-    elif django_settings.AI_ENABLED and django_settings.AI_MODEL and django_settings.AI_API_KEY:
-        ai_recommendation_status = 'AI provider is configured. Ask BIZNEX AI for recommendations from your authorized records.'
-    else:
-        ai_recommendation_status = 'Live AI is not configured yet. Dashboard analytics below use real BIZNEX records.'
+    period = request.GET.get('period', '6m')
+    payload = build_dashboard_payload(request.user, period)
     context = {
-        'org_count': organizations.count(),
-        'active_org_count': organizations.filter(is_active=True).count(),
-        'member_count': member_ids.count(),
-        'active_member_count': member_ids.filter(status='active').count(),
-        'referral_count': total_referrals,
-        'successful_referrals': successful_referrals,
-        'referral_conversion_rate': round(successful_referrals * 100 / total_referrals, 1) if total_referrals else 0,
-        'pending_referrals': referrals.filter(status__in=['new','pending']).count(),
-        'lead_count': leads.count(),
-        'active_deals': leads.exclude(status__in=['won','lost']).count(),
-        'closed_deals': leads.filter(status='won').count(),
-        'won_revenue': sum((lead.value for lead in leads.filter(status='won')), start=0),
-        'meeting_count': meetings.filter(date__gte=today, status='scheduled').count(),
-        'upcoming_event_count': events.filter(date__gte=today).count(),
-        'visitor_count': visitors.count(),
-        'recent_referrals': referrals.order_by('-created_at')[:5],
-        'upcoming_meetings': meetings.filter(date__gte=today, status='scheduled').order_by('date','time')[:5],
-        'upcoming_events_list': events.filter(date__gte=today).order_by('date', 'time')[:5],
-        'recent_activity': Notification.objects.filter(user=request.user).order_by('-created_at')[:5],
-        'monthly_referrals': monthly_referrals,
-        'ai_recommendation_status': ai_recommendation_status,
+        'period': payload['period'],
+        'period_label': payload['period_label'],
+        'valid_periods': VALID_PERIODS,
+        'today_display': payload['today_display'],
+        'scope': payload['scope'],
+        'profile_optimization': payload['profile_optimization'],
+        'metrics': payload['metrics'],
+        'chart_data': payload['chart'],
+        'dashboard_bootstrap': {'period': payload['period'], 'chart': payload['chart']},
+        'upcoming_items': payload['upcoming_items'],
+        'upcoming_meetings': payload['upcoming_meetings'],
+        'upcoming_events_list': payload['upcoming_events_list'],
+        'recent_referrals': payload['recent_referrals'],
+        'recent_activity': payload['recent_activity'],
+        'ai_recommendation_status': payload['ai_recommendation_status'],
+        # Legacy template aliases
+        'org_count': payload['stats']['organizations'],
+        'active_org_count': payload['stats']['active_organizations'],
+        'member_count': payload['stats']['members'],
+        'active_member_count': payload['stats']['active_members'],
+        'referral_count': payload['stats']['referrals'],
+        'successful_referrals': payload['stats']['successful_referrals'],
+        'referral_conversion_rate': payload['stats']['referral_conversion_rate'],
+        'pending_referrals': payload['stats']['pending_referrals'],
+        'meeting_count': payload['stats']['upcoming_meetings'],
+        'upcoming_event_count': payload['stats']['upcoming_events'],
+        'visitor_count': payload['stats']['visitors'],
+        'lead_count': payload['stats']['leads'],
     }
     return render(request, 'dashboard/dashboard.html', context)
 
 
 @login_required
 def dashboard_stats(request):
-    organizations = accessible_organizations(request.user)
-    today = timezone.localdate()
-    data = {
-        'organizations': organizations.count(),
-        'active_organizations': organizations.filter(is_active=True).count(),
-        'active_members': MemberProfile.objects.filter(organization__in=organizations, status='active').count(),
-        'members': MemberProfile.objects.filter(organization__in=organizations).count(),
-        'referrals': Referral.objects.filter(organization__in=organizations).count(),
-        'pending_referrals': Referral.objects.filter(organization__in=organizations, status__in=['new','pending','in_progress']).count(),
-        'successful_referrals': Referral.objects.filter(organization__in=organizations, status='converted').count(),
-        'upcoming_meetings': Meeting.objects.filter(organization__in=organizations, date__gte=today, status='scheduled').count(),
-        'upcoming_events': Event.objects.filter(organization__in=organizations, date__gte=today).count(),
-        'visitors': Visitor.objects.filter(event__organization__in=organizations).count(),
-        'leads': Lead.objects.filter(organization__in=organizations).count(),
-    }
-    data['referral_conversion_rate'] = round(
-        data['successful_referrals'] * 100 / data['referrals'], 1,
-    ) if data['referrals'] else 0
-    return JsonResponse({'success': True, 'stats': data})
+    period = request.GET.get('period', '6m')
+    payload = build_dashboard_payload(request.user, period)
+    return JsonResponse({
+        'success': True,
+        'period': payload['period'],
+        'period_label': payload['period_label'],
+        'role': payload['scope']['role_key'],
+        'role_label': payload['scope']['role_label'],
+        'stats': payload['stats'],
+        'metrics': payload['metrics'],
+        'chart': payload['chart'],
+    })
 
 
 @login_required
@@ -133,8 +107,8 @@ def visitors(request):
     selected_organization = organizations.filter(pk=organization_id).first() if organization_id else None
     if organization_id:
         visitors = visitors.filter(event__organization=selected_organization) if selected_organization else visitors.none()
-    query = request.GET.get('q','').strip()
-    status = request.GET.get('status','').strip()
+    query = request.GET.get('q', '').strip()
+    status = request.GET.get('status', '').strip()
     if query:
         visitors = visitors.filter(Q(name__icontains=query) | Q(email__icontains=query) | Q(phone__icontains=query))
     if status:

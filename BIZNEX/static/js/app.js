@@ -104,15 +104,21 @@ $(function(){
     else if(systemTheme.addListener)systemTheme.addListener(applySystemTheme);
   }
   function refreshNotificationCount(){
-    fetch('/notifications/count/').then(function(r){return r.json();}).then(function(data){
-      var badge=document.getElementById('notificationBadge');
-      if(!badge)return;
+    var badge=document.getElementById('notificationBadge');
+    if(!badge || document.documentElement.dataset.authenticated!=='true')return;
+    fetch('/notifications/count/',{headers:{'Accept':'application/json','X-Requested-With':'XMLHttpRequest'}}).then(function(r){
+      if(!r.ok)return null;
+      return r.json();
+    }).then(function(data){
+      if(!data || typeof data.count!=='number')return;
       badge.textContent=data.count;
       badge.hidden=data.count<1;
     }).catch(function(){});
   }
-  refreshNotificationCount();
-  window.setInterval(refreshNotificationCount,60000);
+  if(document.documentElement.dataset.authenticated==='true' && document.getElementById('notificationBadge')){
+    refreshNotificationCount();
+    window.setInterval(refreshNotificationCount,60000);
+  }
 
   $('#aiFloatButton').on('click',function(){ $('#aiFloatingPanel').toggleClass('open'); $('#aiFloatInput').trigger('focus'); });
   $('#aiFloatClose').on('click',function(){ $('#aiFloatingPanel').removeClass('open'); });

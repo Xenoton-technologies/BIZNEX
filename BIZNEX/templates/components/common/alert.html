@@ -1,0 +1,28 @@
+{% comment %}
+Reusable Alert Component
+Parameters: id, type ('error'|'success'|'warning'|'info'), message, extra_class, dismissible
+{% endcomment %}
+<div
+  {% if id %}id="{{ id }}"{% endif %}
+  data-alert-box
+  role="alert"
+  aria-live="assertive"
+  class="flex items-start gap-3 rounded-xl border px-4 py-3 text-sm font-medium transition-all {{ extra_class|default:'' }} {% if type == 'success' %}border-emerald-200 bg-emerald-50 text-emerald-800{% elif type == 'warning' %}border-amber-200 bg-amber-50 text-amber-800{% elif type == 'info' %}border-sky-200 bg-sky-50 text-sky-800{% else %}border-red-200 bg-red-50 text-red-700{% endif %} {% if not message %}hidden{% endif %}"
+>
+  <i
+    data-alert-icon
+    class="bi mt-0.5 shrink-0 text-base {% if type == 'success' %}bi-check-circle-fill{% elif type == 'warning' %}bi-exclamation-triangle-fill{% elif type == 'info' %}bi-info-circle-fill{% else %}bi-exclamation-octagon-fill{% endif %}"
+    aria-hidden="true"
+  ></i>
+  <div class="min-w-0 flex-1 leading-5" data-alert-message>{% if message %}{{ message }}{% endif %}</div>
+  {% if dismissible %}
+    <button
+      type="button"
+      data-alert-close
+      class="ml-auto shrink-0 rounded-lg p-1 opacity-70 hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-current"
+      aria-label="Dismiss notification"
+    >
+      <i class="bi bi-x-lg text-xs" aria-hidden="true"></i>
+    </button>
+  {% endif %}
+</div>
