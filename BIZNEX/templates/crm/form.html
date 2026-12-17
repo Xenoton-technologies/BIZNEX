@@ -1,1 +1,22 @@
-{% extends 'base.html' %}{% block nav_leads %}active{% endblock %}{% block content %}<div class="page-heading"><div><span class="dashboard-eyebrow">CRM opportunity</span><h1>Add lead</h1><p>Create and assign a real sales opportunity.</p></div></div><form method="post" class="premium-form panel"><div class="premium-form-grid">{% csrf_token %}{{ form.as_p }}</div><div class="premium-form-actions"><button class="btn btn-primary" type="submit">Save lead</button><a class="btn btn-light" href="{% url 'lead_list' %}">Cancel</a></div></form>{% endblock %}
+{% extends 'base.html' %}
+{% block title %}{% if editing %}Edit Lead{% else %}Add Lead{% endif %} | {{ brand.title }}{% endblock %}
+{% block nav_leads %}active{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div>
+    <span class="dashboard-eyebrow">CRM opportunity</span>
+    <h1>{% if editing %}Edit lead{% else %}Add lead{% endif %}</h1>
+    <p>Create and update a real sales opportunity.</p>
+  </div>
+</div>
+<form method="post" class="premium-form panel" novalidate>
+  {% csrf_token %}
+  <div class="premium-form-grid">
+    {% include 'components/common/form_grid_fields.html' %}
+  </div>
+  <div class="premium-form-actions">
+    <button class="btn btn-primary" type="submit">Save lead</button>
+    <a class="btn btn-light" href="{% url 'lead_list' %}">Cancel</a>
+  </div>
+</form>
+{% endblock %}

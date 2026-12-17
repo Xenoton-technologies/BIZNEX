@@ -1,0 +1,72 @@
+{% extends 'base.html' %}
+{% block title %}Visitor Pipeline | {{ brand.title }}{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div>
+    <span class="dashboard-eyebrow">F04 Visitor &amp; Follow-up CRM</span>
+    <h1>Visitor Lifecycle Pipeline</h1>
+    <p>Move visitors from initial invitation through attendance, second visit, and chapter conversion.</p>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <a class="btn btn-light" href="{% url 'visitor_list' %}"><i class="bi bi-list-ul me-1"></i>Visitors Directory</a>
+    <a class="btn btn-primary" href="{% url 'event_list' %}"><i class="bi bi-calendar-event me-1"></i>Events</a>
+  </div>
+</div>
+
+<form class="panel mb-3" method="get">
+  <div class="row g-2 align-items-end">
+    <div class="col-md-6">
+      <label class="form-label small" for="pipelineOrgFilter">Chapter</label>
+      <select class="form-select" id="pipelineOrgFilter" name="organization" onchange="this.form.submit()">
+        <option value="">All accessible chapters</option>
+        {% for org in organizations %}
+          <option value="{{ org.pk }}" {% if selected_org == org.pk|stringformat:'s' %}selected{% endif %}>{{ org.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+  </div>
+</form>
+
+<div class="pipeline-board">
+  {% for col in columns %}
+    <div class="pipeline-col panel">
+      <div class="panel-heading-row mb-2">
+        <strong class="small text-uppercase">{{ col.label }}</strong>
+        {% include 'components/common/badge.html' with label=col.items|length|stringformat:'s' tone='green' %}
+      </div>
+      {% for v in col.items %}
+        <div class="pipeline-item-card rounded p-2 mb-2">
+          <div class="d-flex justify-content-between align-items-start gap-2">
+            <div>
+              <strong>{{ v.name }}</strong>
+              <div class="small text-muted">{{ v.event.title }}</div>
+              {% if v.next_follow_up_date %}
+                <div class="small text-muted">Next: {{ v.next_follow_up_date|date:"M d" }}</div>
+              {% endif %}
+            </div>
+            <a href="{% url 'visitor_edit' v.pk %}" class="btn btn-sm btn-light" title="Edit visitor"><i class="bi bi-pencil"></i></a>
+          </div>
+          <form method="post" action="{% url 'visitor_stage_update' v.pk %}" class="mt-2">
+            {% csrf_token %}
+            <select name="stage" class="form-select form-select-sm mb-1" aria-label="Stage for {{ v.name }}">
+              {% for s_val, s_label in stage_choices %}
+                <option value="{{ s_val }}" {% if v.stage == s_val %}selected{% endif %}>{{ s_label }}</option>
+              {% endfor %}
+            </select>
+            <div class="d-flex gap-1">
+              <button type="submit" class="btn btn-sm btn-primary flex-grow-1">Move</button>
+              {% if not v.converted_lead_id %}
+                <a href="{% url 'visitor_edit' v.pk %}" class="btn btn-sm btn-light">Details</a>
+              {% else %}
+                <a href="{% url 'lead_detail' v.converted_lead_id %}" class="btn btn-sm btn-light">Lead</a>
+              {% endif %}
+            </div>
+          </form>
+        </div>
+      {% empty %}
+        <p class="small text-muted mb-0">No visitors in this stage.</p>
+      {% endfor %}
+    </div>
+  {% endfor %}
+</div>
+{% endblock %}

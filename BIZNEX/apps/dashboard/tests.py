@@ -342,3 +342,54 @@ class DashboardPerformanceTests(TestCase):
         super_data = self.client.get(reverse('dashboard_stats')).json()
         self.assertEqual(super_data['role'], 'super_admin')
         self.assertEqual(super_data['metrics']['referrals_given'], 2)
+
+    def test_smart_features_matching_copilot_coach_planner_notes_and_onboarding(self):
+        # Enrich org_admin's member profile with ICP and skills in Org A
+        MemberProfile.objects.update_or_create(
+            user=self.org_admin,
+            organization=self.org_a,
+            defaults={
+                'business_name': 'Alpha Cloud Audit',
+                'skills': 'GST compliance cloud security',
+                'services': 'Cloud & Tax Advisory',
+                'ideal_customer_profile': 'SaaS exporters in Madurai',
+                'service_areas': 'Madurai',
+                'status': 'active',
+            },
+        )
+        Referral.objects.create(
+            organization=self.org_a,
+            sender=self.member,
+            recipient=self.org_admin,
+            title='Pending Compliance Lead',
+            description='Follow up needed.',
+            status='pending',
+        )
+
+        self.client.force_login(self.member)
+        match_resp = self.client.get(reverse('smart_matching'), {'q': 'cloud', 'location': 'Madurai'})
+        self.assertEqual(match_resp.status_code, 200)
+        self.assertContains(match_resp, 'Alpha Cloud Audit')
+
+        copilot_resp = self.client.get(reverse('followup_copilot'))
+        self.assertEqual(copilot_resp.status_code, 200)
+        self.assertContains(copilot_resp, 'Pending Compliance Lead')
+
+        coach_resp = self.client.get(reverse('weekly_coach'))
+        self.assertEqual(coach_resp.status_code, 200)
+        self.assertContains(coach_resp, 'Weekly Networking Rhythm')
+
+        planner_resp = self.client.get(reverse('one_to_one_planner'))
+        self.assertEqual(planner_resp.status_code, 200)
+        self.assertContains(planner_resp, 'Alpha Cloud Audit')
+
+        notes_resp = self.client.post(reverse('ai_meeting_notes'), {
+            'notes': 'Met about Q3 ERP rollout.\nAction: Send proposal deck tomorrow\nFollow up on Friday',
+        })
+        self.assertEqual(notes_resp.status_code, 200)
+        self.assertContains(notes_resp, 'Send proposal deck tomorrow')
+
+        dismiss_resp = self.client.post(reverse('dismiss_onboarding'))
+        self.assertEqual(dismiss_resp.status_code, 302)
+        self.member.profile.refresh_from_db()
+        self.assertTrue(self.member.profile.onboarding_dismissed)

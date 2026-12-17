@@ -1,0 +1,78 @@
+{% extends 'base.html' %}
+{% block title %}One-to-One History | {{ brand.title }}{% endblock %}
+{% block nav_meetings %}active{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div>
+    <span class="dashboard-eyebrow">Member Collaboration</span>
+    <h1>One-to-One History &amp; Context</h1>
+    <p>Review completed and upcoming member conversations, discussion topics, and business opportunities.</p>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <a class="btn btn-light" href="{% url 'one_to_one_planner' %}"><i class="bi bi-calendar2-check me-1"></i>Smart 1-to-1 Planner</a>
+    <a class="btn btn-primary" href="{% url 'meeting_create' %}"><i class="bi bi-plus-lg me-1"></i>Record / Schedule 1-to-1</a>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-md-6">
+    <div class="panel">
+      <div class="small text-muted">Scheduled 1-to-1s</div>
+      <div class="fs-2 fw-bold">{{ scheduled_count }}</div>
+    </div>
+  </div>
+  <div class="col-md-6">
+    <div class="panel">
+      <div class="small text-muted">Completed 1-to-1s</div>
+      <div class="fs-2 fw-bold">{{ completed_count }}</div>
+    </div>
+  </div>
+</div>
+
+<div class="panel table-responsive">
+  {% if meetings %}
+    <table class="table align-middle">
+      <thead>
+        <tr>
+          <th>Title</th>
+          <th>Chapter</th>
+          <th>Date &amp; Mode</th>
+          <th>Topics &amp; Opportunities</th>
+          <th>Status</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for m in meetings %}
+          <tr>
+            <td>
+              <strong>{{ m.title }}</strong>
+              <div class="small text-muted">With: {% for p in m.participants.all %}{{ p.get_full_name|default:p.username }}{% if not forloop.last %}, {% endif %}{% empty %}Self{% endfor %}</div>
+            </td>
+            <td class="small">{{ m.organization.name }}</td>
+            <td class="small">
+              {{ m.date|date:"M d, Y" }} · {{ m.time|time:"H:i" }}
+              <div>{{ m.get_meeting_mode_display|default:'Meeting' }} · {{ m.location|default:'Online / Chapter' }}</div>
+            </td>
+            <td class="small">
+              {% if m.topics %}<div><strong>Topics:</strong> {{ m.topics|truncatechars:80 }}</div>{% endif %}
+              {% if m.business_opportunities %}<div><strong>Opportunities:</strong> {{ m.business_opportunities|truncatechars:80 }}</div>{% endif %}
+              {% if m.follow_up_actions %}<div><strong>Next steps:</strong> {{ m.follow_up_actions|truncatechars:80 }}</div>{% endif %}
+              {% if not m.topics and not m.business_opportunities and not m.follow_up_actions %}
+                <span class="text-muted">{{ m.notes|default:'—'|truncatechars:80 }}</span>
+              {% endif %}
+            </td>
+            <td>{% include 'components/common/badge.html' with label=m.get_status_display tone='green' %}</td>
+            <td class="text-nowrap">
+              <a class="btn btn-sm btn-light" href="{% url 'meeting_qr' m.pk %}">QR Check-in</a>
+              <a class="btn btn-sm btn-light" href="{% url 'meeting_edit' m.pk %}">Edit</a>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    {% include 'components/common/empty_state.html' with icon='bi-people' title='No One-to-One meetings recorded' message='Use the Smart 1-to-1 Planner or schedule a conversation with a chapter member.' action_url='/meetings/create/' action_label='Schedule 1-to-1' %}
+  {% endif %}
+</div>
+{% endblock %}

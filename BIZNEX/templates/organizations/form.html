@@ -1,1 +1,22 @@
-{% extends 'base.html' %}{% block nav_orgs %}active{% endblock %}{% block content %}<div class="page-heading"><div><span class="dashboard-eyebrow">Organization setup</span><h1>New organization</h1><p>Create a profile for a business community or chapter.</p></div></div><form method="post" enctype="multipart/form-data" class="premium-form panel"><div class="premium-form-grid">{% csrf_token %}{{ form.as_p }}</div><div class="premium-form-actions"><button class="btn btn-primary" type="submit">Create organization</button><a class="btn btn-light" href="{% url 'organization_list' %}">Cancel</a></div></form>{% endblock %}
+{% extends 'base.html' %}
+{% block title %}{% if editing %}Edit Organization{% else %}New Organization{% endif %} | {{ brand.title }}{% endblock %}
+{% block nav_orgs %}active{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div>
+    <span class="dashboard-eyebrow">Organization setup</span>
+    <h1>{% if editing %}Edit organization{% else %}New organization{% endif %}</h1>
+    <p>Manage a business community or chapter.</p>
+  </div>
+</div>
+<form method="post" enctype="multipart/form-data" class="premium-form panel" novalidate data-validate-org-form>
+  {% csrf_token %}
+  <div class="premium-form-grid">
+    {% include 'components/common/form_grid_fields.html' %}
+  </div>
+  <div class="premium-form-actions">
+    <button class="btn btn-primary" type="submit">{% if editing %}Save changes{% else %}Create organization{% endif %}</button>
+    <a class="btn btn-light" href="{% url 'organization_list' %}">Cancel</a>
+  </div>
+</form>
+{% endblock %}

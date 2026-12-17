@@ -1,0 +1,77 @@
+{% extends 'base.html' %}
+{% block title %}Smart Referral Matching | {{ brand.title }}{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div>
+    <span class="dashboard-eyebrow">F02 Smart Referral Matching</span>
+    <h1>Match Member Opportunities</h1>
+    <p>Search chapter businesses by client need, category, service area, and availability. Select a recommended member to confirm before creating a referral.</p>
+  </div>
+  <a class="btn btn-light" href="{% url 'referral_create' %}"><i class="bi bi-plus-lg me-1"></i>Blank Referral</a>
+</div>
+
+<form class="panel mb-4" method="get">
+  <div class="row g-2 align-items-end">
+    <div class="col-md-4">
+      <label class="form-label small" for="matchQuery">Client Requirement or Keyword</label>
+      {% include 'components/common/search_field.html' with name='q' value=requirement placeholder='e.g. cloud migration, GST audit, signage' %}
+    </div>
+    <div class="col-md-3">
+      <label class="form-label small" for="matchCategory">Category</label>
+      <select class="form-select" id="matchCategory" name="category">
+        <option value="">All categories</option>
+        {% for c in categories %}
+          <option value="{{ c.name }}" {% if category == c.name %}selected{% endif %}>{{ c.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-3">
+      <label class="form-label small" for="matchLocation">Service Area / City</label>
+      <input type="text" class="form-control" id="matchLocation" name="location" value="{{ location }}" placeholder="e.g. Madurai, Chennai">
+    </div>
+    <div class="col-md-2">
+      <button type="submit" class="btn btn-primary w-100">Find Matches</button>
+    </div>
+  </div>
+</form>
+
+<div class="row g-3">
+  {% for m in matches %}
+    <div class="col-md-6 col-xl-4">
+      <article class="panel h-100 d-flex flex-column justify-content-between">
+        <div>
+          <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+            <div>
+              <h2 class="panel-title mb-0">{{ m.name }}</h2>
+              <div class="small text-muted">{{ m.business_name }} · {{ m.organization.name }}</div>
+            </div>
+            {% include 'components/common/badge.html' with label=m.category tone='green' %}
+          </div>
+          <div class="d-flex flex-wrap gap-1 mb-2">
+            {% if m.is_available_today %}{% include 'components/common/badge.html' with label='Available Today' tone='gold' %}{% endif %}
+            {% if m.is_connected %}{% include 'components/common/badge.html' with label='Connected' tone='neutral' %}{% endif %}
+          </div>
+          <p class="small mb-2"><strong>Service Area:</strong> {{ m.service_areas }}</p>
+          {% if m.icp %}<p class="small text-muted mb-2"><strong>ICP:</strong> {{ m.icp|truncatechars:120 }}</p>{% endif %}
+          <div class="small border-top pt-2">
+            <strong>Match Reasons:</strong>
+            <ul class="mb-2 ps-3">
+              {% for r in m.reasons %}<li>{{ r }}</li>{% endfor %}
+            </ul>
+          </div>
+        </div>
+        <div class="d-flex gap-2 pt-2 border-top">
+          <a href="{{ m.create_referral_url }}" class="btn btn-primary btn-sm flex-grow-1">Confirm &amp; Create Referral</a>
+          <a href="{{ m.showcase_url }}" class="btn btn-light btn-sm">Showcase</a>
+        </div>
+      </article>
+    </div>
+  {% empty %}
+    <div class="col-12">
+      <div class="panel">
+        {% include 'components/common/empty_state.html' with icon='bi-compass' title='No matching member businesses yet' message='Try broadening your keywords or service area filter, or browse the Business Directory.' action_url='/directory/' action_label='Open Business Directory' %}
+      </div>
+    </div>
+  {% endfor %}
+</div>
+{% endblock %}

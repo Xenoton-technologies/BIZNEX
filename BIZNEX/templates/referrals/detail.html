@@ -4,8 +4,9 @@
 {% block content %}
 <div class="page-heading">
   <div>
+    <span class="dashboard-eyebrow">{{ referral.get_referral_scope_display|default:'Chapter Referral' }}</span>
     <h1>{{ referral.title }}</h1>
-    <p>{{ referral.organization.name }} · {{ referral.get_priority_display }} priority</p>
+    <p>{{ referral.organization.name }}{% if referral.target_organization %} → {{ referral.target_organization.name }}{% endif %} · {{ referral.get_priority_display }} priority</p>
   </div>
   <div class="d-flex flex-wrap gap-2">
     <a class="btn btn-light" href="{% url 'lead_create' %}?name={{ referral.contact_person|default:referral.title|urlencode }}&amp;notes={{ referral.description|urlencode }}&amp;source=Referral%20%23{{ referral.pk }}&amp;organization={{ referral.organization_id }}">
@@ -14,14 +15,31 @@
     <a class="btn btn-primary" href="{% url 'closed_business_list' %}?referral={{ referral.pk }}">
       <i class="bi bi-cash-coin me-1"></i>Record Closed Business
     </a>
+    {% if can_manage %}
+      <a class="btn btn-light" href="{% url 'referral_edit' referral.pk %}">
+        <i class="bi bi-pencil-square me-1"></i>Edit
+      </a>
+      <form method="post" action="{% url 'referral_delete' referral.pk %}" onsubmit="return confirm('Archive this referral?');">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-light text-danger"><i class="bi bi-archive me-1"></i>Archive</button>
+      </form>
+    {% endif %}
   </div>
 </div>
 
 <div class="row g-3">
   <div class="col-lg-8">
     <div class="panel mb-3">
-      <h5>Opportunity</h5>
+      <div class="panel-heading-row">
+        <h5 class="mb-0">Opportunity</h5>
+        {% include 'components/common/badge.html' with label=referral.get_status_display tone='green' %}
+      </div>
       <p>{{ referral.description }}</p>
+      <div class="d-flex flex-wrap gap-3 small text-muted mb-3">
+        <span><strong>From:</strong> {{ referral.sender.get_full_name|default:referral.sender.username }}</span>
+        <span><strong>To:</strong> {{ referral.recipient.get_full_name|default:referral.recipient.username }}</span>
+        {% if referral.follow_up_date %}<span><strong>Next Follow-up:</strong> {{ referral.follow_up_date|date:"M d, Y" }}</span>{% endif %}
+      </div>
       {% if referral.contact_person %}
         <h6>Contact</h6>
         <p>{{ referral.contact_person }} · {{ referral.contact_details }}</p>
@@ -37,7 +55,7 @@
       {% endfor %}
     </div>
 
-    <div class="panel">
+    <div class="panel mb-3">
       <div class="panel-heading-row">
         <h5 class="mb-0">Linked Closed Business (TYFCB)</h5>
         <a href="{% url 'closed_business_list' %}?referral={{ referral.pk }}" class="network-text-link">Add record</a>
@@ -45,7 +63,7 @@
       {% for rec in closed_records %}
         <div class="border-bottom py-2 d-flex justify-content-between align-items-center">
           <div>
-            <strong>{{ rec.currency }} {{ rec.amount }}</strong>
+            <strong>{% if rec.is_confidential and not can_manage and rec.recorded_by_id != request.user.pk and rec.beneficiary_id != request.user.pk %}Confidential{% else %}{{ rec.currency }} {{ rec.amount }}{% endif %}</strong>
             <div class="small text-muted">{{ rec.closed_date|date:"M d, Y" }} · Beneficiary: {{ rec.beneficiary.get_full_name|default:rec.beneficiary.username }}</div>
           </div>
           {% include 'components/common/badge.html' with label=rec.get_status_display tone='gold' %}
@@ -54,10 +72,22 @@
         <p class="small text-muted mb-0">No closed business slips linked to this referral yet.</p>
       {% endfor %}
     </div>
+
+    {% if feedback_list %}
+      <div class="panel">
+        <h5>Private Quality Ratings</h5>
+        {% for fb in feedback_list %}
+          <div class="border-bottom py-2 small">
+            <strong>{{ fb.author.get_full_name|default:fb.author.username }}</strong> · Contactability {{ fb.contactability }}/5 · Relevance {{ fb.relevance }}/5 · Completeness {{ fb.completeness }}/5 · Follow-up {{ fb.follow_up_quality }}/5
+            {% if fb.notes %}<div class="text-muted mt-1">{{ fb.notes }}</div>{% endif %}
+          </div>
+        {% endfor %}
+      </div>
+    {% endif %}
   </div>
 
   <div class="col-lg-4">
-    <div class="panel">
+    <div class="panel mb-3">
       <h5>Update status</h5>
       <form method="post">
         {% csrf_token %}
@@ -70,6 +100,46 @@
         <label class="form-label mt-3" for="refNotes">Notes</label>
         <textarea class="form-control" id="refNotes" name="notes">{{ referral.notes }}</textarea>
         <button class="btn btn-primary mt-3 w-100">Save update</button>
+      </form>
+    </div>
+
+    <div class="panel mb-3">
+      <h5>Schedule Follow-up</h5>
+      <form method="post" action="{% url 'referral_followup' referral.pk %}">
+        {% csrf_token %}
+        <label class="form-label" for="refFollowUpDate">Follow-up Date</label>
+        <input type="date" class="form-control" id="refFollowUpDate" name="follow_up_date" value="{% if referral.follow_up_date %}{{ referral.follow_up_date|date:'Y-m-d' }}{% endif %}">
+        <label class="form-label mt-2" for="refFollowUpNote">Follow-up Note</label>
+        <textarea class="form-control" id="refFollowUpNote" name="note" rows="2" placeholder="Next outreach step..."></textarea>
+        <button class="btn btn-light mt-3 w-100">Log Follow-up &amp; Create Task</button>
+      </form>
+    </div>
+
+    <div class="panel">
+      <h5>Private Referral Quality Feedback</h5>
+      <form method="post" action="{% url 'referral_feedback' referral.pk %}">
+        {% csrf_token %}
+        <div class="row g-2">
+          <div class="col-6">
+            <label class="form-label small" for="fbContact">Contactability (1-5)</label>
+            <input type="number" min="1" max="5" class="form-control" id="fbContact" name="contactability" value="{{ existing_feedback.contactability|default:5 }}">
+          </div>
+          <div class="col-6">
+            <label class="form-label small" for="fbRel">Relevance (1-5)</label>
+            <input type="number" min="1" max="5" class="form-control" id="fbRel" name="relevance" value="{{ existing_feedback.relevance|default:5 }}">
+          </div>
+          <div class="col-6">
+            <label class="form-label small" for="fbComp">Completeness (1-5)</label>
+            <input type="number" min="1" max="5" class="form-control" id="fbComp" name="completeness" value="{{ existing_feedback.completeness|default:5 }}">
+          </div>
+          <div class="col-6">
+            <label class="form-label small" for="fbFollow">Follow-up (1-5)</label>
+            <input type="number" min="1" max="5" class="form-control" id="fbFollow" name="follow_up_quality" value="{{ existing_feedback.follow_up_quality|default:5 }}">
+          </div>
+        </div>
+        <label class="form-label small mt-2" for="fbNotes">Private Notes</label>
+        <textarea class="form-control" id="fbNotes" name="feedback_notes" rows="2">{{ existing_feedback.notes|default:'' }}</textarea>
+        <button class="btn btn-light mt-3 w-100">Save Quality Feedback</button>
       </form>
     </div>
   </div>

@@ -1,0 +1,98 @@
+{% extends 'base.html' %}
+{% block title %}Advanced Analytics | {{ brand.title }}{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div>
+    <span class="dashboard-eyebrow">F13 Chapter Performance Trends</span>
+    <h1>Advanced Analytics</h1>
+    <p>Referral conversion speed, TYFCB trends, 1-to-1 cadence, and visitor return rate.</p>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <a class="btn btn-light" href="{% url 'palms_report' %}{% if selected_org %}?organization={{ selected_org.pk }}{% endif %}"><i class="bi bi-table me-1"></i>PALMS Report</a>
+    <a class="btn btn-primary" href="{% url 'chapter_health' %}{% if selected_org %}?organization={{ selected_org.pk }}{% endif %}"><i class="bi bi-heart-pulse me-1"></i>Chapter Health</a>
+  </div>
+</div>
+
+<form class="panel mb-3" method="get">
+  <div class="row g-2 align-items-end">
+    <div class="col-md-5">
+      <label class="form-label small" for="anaOrg">Chapter Scope</label>
+      <select class="form-select" id="anaOrg" name="organization" onchange="this.form.submit()">
+        <option value="">All accessible chapters</option>
+        {% for o in organizations %}
+          <option value="{{ o.pk }}" {% if selected_org.pk == o.pk %}selected{% endif %}>{{ o.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-4">
+      <label class="form-label small" for="anaPeriod">Time Window</label>
+      <select class="form-select" id="anaPeriod" name="period" onchange="this.form.submit()">
+        <option value="6m" {% if period == '6m' %}selected{% endif %}>Last 6 Months</option>
+        <option value="12m" {% if period == '12m' %}selected{% endif %}>Last 12 Months</option>
+        <option value="lifetime" {% if period == 'lifetime' %}selected{% endif %}>Lifetime</option>
+      </select>
+    </div>
+  </div>
+</form>
+
+<div class="row g-3 mb-4">
+  <div class="col-sm-6 col-xl-3">
+    <div class="panel h-100">
+      <div class="small text-muted">Total Referrals in Window</div>
+      <div class="fs-2 fw-bold">{{ analytics.total_referrals }}</div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    <div class="panel h-100">
+      <div class="small text-muted">Referral Conversion Rate</div>
+      <div class="fs-2 fw-bold">{{ analytics.conversion_rate }}%</div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    <div class="panel h-100">
+      <div class="small text-muted">Avg. Conversion Speed</div>
+      <div class="fs-2 fw-bold">{% if analytics.avg_conversion_days != None %}{{ analytics.avg_conversion_days }} days{% else %}—{% endif %}</div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    <div class="panel h-100">
+      <div class="small text-muted">Visitor Return Rate</div>
+      <div class="fs-2 fw-bold">{{ analytics.visitor_return_rate }}%</div>
+      <div class="small text-muted">{{ analytics.returning_visitors }} of {{ analytics.total_visitors }} returning</div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-6">
+    <div class="panel table-responsive">
+      <h2 class="panel-title">Monthly Closed Business (TYFCB)</h2>
+      <table class="table align-middle">
+        <thead><tr><th>Month</th><th>Records</th><th>Approved Total</th></tr></thead>
+        <tbody>
+          {% for row in analytics.tyfcb_monthly %}
+            <tr><td>{{ row.label }}</td><td>{{ row.count }}</td><td><strong>{{ row.total|floatformat:2 }}</strong></td></tr>
+          {% empty %}
+            <tr><td colspan="3" class="text-muted">No approved TYFCB records in this window.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="panel table-responsive">
+      <h2 class="panel-title">Monthly Meetings &amp; 1-to-1s</h2>
+      <table class="table align-middle">
+        <thead><tr><th>Month</th><th>Completed / Scheduled</th></tr></thead>
+        <tbody>
+          {% for row in analytics.one_to_one_monthly %}
+            <tr><td>{{ row.label }}</td><td><strong>{{ row.count }}</strong></td></tr>
+          {% empty %}
+            <tr><td colspan="2" class="text-muted">No meeting records in this window.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

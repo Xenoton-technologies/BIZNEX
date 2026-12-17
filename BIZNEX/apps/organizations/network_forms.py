@@ -89,11 +89,13 @@ class ConnectionRequestForm(forms.Form):
 class MemberTestimonialForm(forms.ModelForm):
     class Meta:
         model = MemberTestimonial
-        fields = ['member', 'content']
+        fields = ['member', 'content', 'consent_given', 'is_public']
         widgets = {'content': forms.Textarea(attrs={'rows': 4, 'maxlength': 1200})}
 
     def __init__(self, *args, organizations, **kwargs):
         super().__init__(*args, **kwargs)
+        self.fields['consent_given'].required = False
+        self.fields['is_public'].required = False
         self.fields['member'].queryset = MemberProfile.objects.filter(
             organization__in=organizations,
             status='active',

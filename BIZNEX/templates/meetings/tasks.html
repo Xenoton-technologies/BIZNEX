@@ -1,0 +1,74 @@
+{% extends 'base.html' %}
+{% block title %}Follow-Up Tasks &amp; Reminders | {{ brand.title }}{% endblock %}
+{% block nav_calendar %}active{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div>
+    <span class="dashboard-eyebrow">F09 Unified Calendar &amp; Follow-up Tasks</span>
+    <h1>Tasks &amp; Reminders</h1>
+    <p>Manage personal and team follow-ups linked across referrals, visitors, leads, and meetings.</p>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <a class="btn btn-light" href="{% url 'meeting_calendar' %}"><i class="bi bi-calendar3 me-1"></i>Calendar View</a>
+    <a class="btn btn-light" href="{% url 'followup_copilot' %}"><i class="bi bi-clock-history me-1"></i>Follow-up Copilot</a>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-4">
+    <div class="panel">
+      <h2 class="panel-title">Create Follow-up Task</h2>
+      <form method="post" class="premium-form">
+        {% csrf_token %}
+        {% for field in form %}
+          <div class="mb-3">
+            <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+            {{ field }}
+            {% if field.errors %}<div class="invalid-feedback d-block">{{ field.errors|striptags }}</div>{% endif %}
+          </div>
+        {% endfor %}
+        <button type="submit" class="btn btn-primary w-100">Add Task</button>
+      </form>
+    </div>
+  </div>
+  <div class="col-lg-8">
+    <div class="panel table-responsive">
+      <h2 class="panel-title">My Follow-up Queue</h2>
+      {% if tasks %}
+        <table class="table align-middle">
+          <thead><tr><th>Task</th><th>Chapter</th><th>Due</th><th>Status</th><th>Actions</th></tr></thead>
+          <tbody>
+            {% for t in tasks %}
+              <tr>
+                <td>
+                  <strong>{{ t.title }}</strong>
+                  {% if t.notes %}<div class="small text-muted">{{ t.notes|truncatechars:90 }}</div>{% endif %}
+                </td>
+                <td class="small">{{ t.organization.name }}</td>
+                <td class="small {% if t.due_at < now and t.status == 'pending' %}text-danger fw-semibold{% endif %}">
+                  {{ t.due_at|date:"M d, Y H:i" }}
+                </td>
+                <td>{% include 'components/common/badge.html' with label=t.get_status_display tone='green' %}</td>
+                <td class="text-nowrap">
+                  <form method="post" action="{% url 'task_toggle' t.pk %}" class="d-inline">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-sm btn-primary">
+                      {% if t.status == 'completed' %}Reopen{% else %}Complete{% endif %}
+                    </button>
+                  </form>
+                  <form method="post" action="{% url 'task_delete' t.pk %}" class="d-inline" onsubmit="return confirm('Delete this task?');">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-sm btn-light text-danger">Delete</button>
+                  </form>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      {% else %}
+        {% include 'components/common/empty_state.html' with icon='bi-check2-square' title='No follow-up tasks yet' message='Create your first follow-up reminder or convert meeting notes into action items.' %}
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

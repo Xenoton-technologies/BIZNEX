@@ -81,3 +81,82 @@ class ReferralAndClosedBusinessTests(TestCase):
         record.refresh_from_db()
         self.assertEqual(record.status, 'approved')
         self.assertEqual(record.approved_by, self.admin)
+
+    def test_referral_edit_soft_delete_followup_feedback_and_tyfcb_confidentiality(self):
+        from .models import ReferralFeedback
+
+        self.client.force_login(self.sender)
+        edit_resp = self.client.post(reverse('referral_edit', args=[self.referral.pk]), {
+            'organization': self.org.pk,
+            'referral_scope': 'inside',
+            'recipient': self.recipient.pk,
+            'title': 'Updated Cloud Audit',
+            'description': 'Expanded scope.',
+            'priority': 'high',
+            'status': 'pending',
+        })
+        self.assertEqual(edit_resp.status_code, 302)
+        self.referral.refresh_from_db()
+        self.assertEqual(self.referral.title, 'Updated Cloud Audit')
+
+        # Follow-up creates a linked FollowUpTask when follow_up_date & note are given
+        fu_resp = self.client.post(reverse('referral_followup', args=[self.referral.pk]), {
+            'follow_up_date': (timezone.localdate() + timezone.timedelta(days=2)).isoformat(),
+            'note': 'Called prospect; sending proposal tomorrow.',
+        })
+        self.assertEqual(fu_resp.status_code, 302)
+
+        # F11 Private Referral Quality Feedback blocked for uninvolved member, allowed for recipient
+        self.client.force_login(self.uninvolved)
+        self.assertEqual(
+            self.client.post(reverse('referral_feedback', args=[self.referral.pk]), {'contactability': '4'}).status_code,
+            403,
+        )
+        self.client.force_login(self.recipient)
+        fb_resp = self.client.post(reverse('referral_feedback', args=[self.referral.pk]), {
+            'contactability': '5',
+            'relevance': '4',
+            'completeness': '5',
+            'follow_up_quality': '4',
+            'feedback_notes': 'Warm and ready buyer.',
+        })
+        self.assertEqual(fb_resp.status_code, 302)
+        self.assertTrue(ReferralFeedback.objects.filter(referral=self.referral, author=self.recipient).exists())
+
+        # TYFCB confidential record + return + finalize workflow
+        self.client.force_login(self.sender)
+        self.client.post(reverse('closed_business_list'), {
+            'organization': self.org.pk,
+            'referral': self.referral.pk,
+            'beneficiary': self.recipient.pk,
+            'amount': '45000.00',
+            'currency': 'INR',
+            'business_type': 'new',
+            'classification': 'inside',
+            'is_confidential': 'on',
+            'closed_date': timezone.localdate().isoformat(),
+        })
+        cb = ClosedBusinessRecord.objects.get(referral=self.referral, amount=Decimal('45000.00'))
+        self.assertTrue(cb.is_confidential)
+
+        self.client.force_login(self.admin)
+        self.assertEqual(
+            self.client.post(reverse('closed_business_review', args=[cb.pk, 'return']), {'reason': 'Attach invoice #'}).status_code,
+            302,
+        )
+        cb.refresh_from_db()
+        self.assertEqual(cb.status, 'returned')
+        self.assertEqual(cb.review_reason, 'Attach invoice #')
+
+        self.client.post(reverse('closed_business_review', args=[cb.pk, 'approve']))
+        self.client.post(reverse('closed_business_review', args=[cb.pk, 'finalize']))
+        cb.refresh_from_db()
+        self.assertTrue(cb.is_finalized)
+
+        # Soft-delete referral preserves DB auditability while removing from list
+        self.client.force_login(self.sender)
+        del_resp = self.client.post(reverse('referral_delete', args=[self.referral.pk]))
+        self.assertEqual(del_resp.status_code, 302)
+        self.referral.refresh_from_db()
+        self.assertTrue(self.referral.is_deleted)
+        self.assertNotContains(self.client.get(reverse('referral_list')), 'Updated Cloud Audit')

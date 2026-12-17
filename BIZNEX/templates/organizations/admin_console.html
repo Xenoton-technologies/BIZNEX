@@ -1,0 +1,100 @@
+{% extends 'base.html' %}
+{% block title %}Admin Console &amp; Chapter Rules | {{ brand.title }}{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div>
+    <span class="dashboard-eyebrow">F18 Regional Rules &amp; Audit Console</span>
+    <h1>Admin Configuration — {{ organization.name }}</h1>
+    <p>Configure regional PALMS periods, currency, CEU multipliers, privacy policies, roles, and review audit trails.</p>
+  </div>
+  <a class="btn btn-light" href="{% url 'organization_detail' organization.pk %}"><i class="bi bi-arrow-left me-1"></i>Chapter Profile</a>
+</div>
+
+<form class="panel mb-3" method="get">
+  <div class="row g-2 align-items-end">
+    <div class="col-md-6">
+      <label class="form-label small" for="adminOrgSelect">Managed Chapter</label>
+      <select class="form-select" id="adminOrgSelect" name="organization" onchange="this.form.submit()">
+        {% for o in organizations %}
+          <option value="{{ o.pk }}" {% if organization.pk == o.pk %}selected{% endif %}>{{ o.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+  </div>
+</form>
+
+<div class="row g-4">
+  <div class="col-lg-5">
+    <div class="panel">
+      <h2 class="panel-title">Chapter Rules &amp; Privacy</h2>
+      <form method="post" class="premium-form">
+        {% csrf_token %}
+        {% for field in form %}
+          <div class="mb-3">
+            {% if field.field.widget.input_type == 'checkbox' %}
+              <div class="form-check">
+                {{ field }}
+                <label class="form-check-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+              </div>
+            {% else %}
+              <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+              {{ field }}
+            {% endif %}
+            {% if field.errors %}<div class="invalid-feedback d-block">{{ field.errors|striptags }}</div>{% endif %}
+          </div>
+        {% endfor %}
+        <button type="submit" class="btn btn-primary w-100">Save Chapter Settings</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="col-lg-7">
+    <div class="panel table-responsive mb-4">
+      <h2 class="panel-title">Role &amp; Leadership Assignment</h2>
+      <table class="table align-middle">
+        <thead><tr><th>Member</th><th>Current Role</th><th>Update</th></tr></thead>
+        <tbody>
+          {% for mem in memberships %}
+            <tr>
+              <td><strong>{{ mem.user.get_full_name|default:mem.user.username }}</strong><div class="small text-muted">{{ mem.user.email }}</div></td>
+              <td>{% include 'components/common/badge.html' with label=mem.get_role_display tone='green' %}</td>
+              <td>
+                <form method="post" class="d-flex gap-1">
+                  {% csrf_token %}
+                  <input type="hidden" name="form_kind" value="role_update">
+                  <input type="hidden" name="membership_id" value="{{ mem.pk }}">
+                  <select name="role" class="form-select form-select-sm" aria-label="Role for {{ mem.user.username }}">
+                    {% for r_val, r_label in role_choices %}
+                      <option value="{{ r_val }}" {% if mem.role == r_val %}selected{% endif %}>{{ r_label }}</option>
+                    {% endfor %}
+                  </select>
+                  <button type="submit" class="btn btn-sm btn-light">Apply</button>
+                </form>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <div class="panel table-responsive">
+      <h2 class="panel-title">Recent Audit Logs</h2>
+      <table class="table align-middle small">
+        <thead><tr><th>When</th><th>Actor</th><th>Action</th><th>Details</th></tr></thead>
+        <tbody>
+          {% for log in recent_logs %}
+            <tr>
+              <td class="text-nowrap">{{ log.created_at|date:"M d, H:i" }}</td>
+              <td>{{ log.actor.username|default:'System' }}</td>
+              <td><strong>{{ log.action }}</strong></td>
+              <td>{{ log.details|default:log.reason|truncatechars:80 }}</td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="4" class="text-muted">No audit events logged yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

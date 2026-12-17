@@ -130,4 +130,37 @@ def lead_detail(request, pk):
             )
             messages.success(request, 'Lead updated.')
             return redirect('lead_detail', pk=lead.pk)
-    return render(request, 'crm/detail.html', {'lead': lead})
+    return render(request, 'crm/detail.html', {
+        'lead': lead,
+        'can_manage': request.user.pk == lead.owner_id or is_organization_manager(request.user, lead.organization),
+    })
+
+
+@login_required
+def lead_edit(request, pk):
+    organizations = accessible_organizations(request.user)
+    lead = get_object_or_404(Lead, pk=pk, organization__in=organizations)
+    if request.user.pk not in (lead.owner_id, lead.assigned_to_id) and not is_organization_manager(request.user, lead.organization):
+        raise PermissionDenied
+    form = LeadForm(request.POST or None, instance=lead, organizations=organizations)
+    if request.method == 'POST' and form.is_valid():
+        updated = form.save()
+        LeadActivity.objects.create(lead=updated, actor=request.user, activity='Lead details updated')
+        messages.success(request, 'Lead updated.')
+        return redirect('lead_detail', pk=updated.pk)
+    return render(request, 'crm/form.html', {'form': form, 'editing': True, 'lead': lead})
+
+
+@login_required
+def lead_delete(request, pk):
+    if request.method != 'POST':
+        raise PermissionDenied
+    organizations = accessible_organizations(request.user)
+    lead = get_object_or_404(Lead, pk=pk, organization__in=organizations)
+    if request.user.pk != lead.owner_id and not is_organization_manager(request.user, lead.organization):
+        raise PermissionDenied
+    from apps.organizations.utils import record_audit_log
+    record_audit_log(lead.organization, request.user, 'CRM lead deleted', details=lead.name, model_name='Lead', object_id=lead.pk)
+    lead.delete()
+    messages.success(request, 'Lead deleted.')
+    return redirect('lead_list')

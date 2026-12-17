@@ -1,0 +1,34 @@
+{% extends 'base.html' %}
+{% block title %}Meeting Check-in Portal | {{ brand.title }}{% endblock %}
+{% block nav_meetings %}active{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div>
+    <span class="dashboard-eyebrow">F08 Attendance Check-in</span>
+    <h1>Enter Meeting Check-in Code</h1>
+    <p>Check in using the short code shown at your chapter or One-to-One meeting.</p>
+  </div>
+  <a class="btn btn-light" href="{% url 'meeting_list' %}"><i class="bi bi-arrow-left me-1"></i>Back to Meetings</a>
+</div>
+
+<div class="row justify-content-center">
+  <div class="col-md-6">
+    <div class="panel">
+      <form method="post" class="premium-form">
+        {% csrf_token %}
+        <label class="form-label" for="checkinCodeInput">Meeting Code</label>
+        <input
+          type="text"
+          id="checkinCodeInput"
+          name="code"
+          class="form-control form-control-lg text-uppercase"
+          value="{{ prefill_code }}"
+          placeholder="e.g. A1B2C3D4"
+          required
+        >
+        <button type="submit" class="btn btn-primary w-100 mt-3"><i class="bi bi-check2-circle me-1"></i>Confirm Attendance</button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

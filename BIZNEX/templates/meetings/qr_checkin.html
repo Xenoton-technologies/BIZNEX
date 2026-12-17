@@ -1,0 +1,95 @@
+{% extends 'base.html' %}
+{% block title %}QR Check-in — {{ meeting.title }} | {{ brand.title }}{% endblock %}
+{% block nav_meetings %}active{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div>
+    <span class="dashboard-eyebrow">F08 Smart Meeting Check-in</span>
+    <h1>{{ meeting.title }}</h1>
+    <p>{{ meeting.organization.name }} · {{ meeting.date|date:"M d, Y" }} · {{ meeting.time|time:"H:i" }}</p>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <a class="btn btn-light" href="{% url 'meeting_checkin' %}?code={{ meeting.checkin_code }}"><i class="bi bi-qr-code-scan me-1"></i>Member Check-in Screen</a>
+    <a class="btn btn-light" href="{% url 'meeting_list' %}"><i class="bi bi-arrow-left me-1"></i>Meetings</a>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-5">
+    <div class="panel text-center">
+      <h2 class="panel-title">Meeting Check-in QR &amp; Short Code</h2>
+      <div class="qr-matrix-box mx-auto my-3" role="img" aria-label="QR Check-in matrix for {{ meeting.checkin_code }}">
+        {% for row in qr_matrix %}
+          <div class="qr-row">
+            {% for cell in row %}
+              <span class="qr-cell {% if cell %}is-dark{% endif %}"></span>
+            {% endfor %}
+          </div>
+        {% endfor %}
+      </div>
+      <div class="mb-2">
+        <span class="small text-muted d-block">Short Check-in Code</span>
+        <strong class="fs-3 tracking-wide">{{ meeting.checkin_code }}</strong>
+      </div>
+      <p class="small text-muted mb-3">Members in {{ meeting.organization.name }} can enter this code on the check-in screen.</p>
+      <form method="post" action="{% url 'meeting_checkin' %}">
+        {% csrf_token %}
+        <input type="hidden" name="code" value="{{ meeting.checkin_code }}">
+        <input type="hidden" name="source" value="qr">
+        <button type="submit" class="btn btn-primary w-100"><i class="bi bi-check2-circle me-1"></i>Check Me In Now</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="col-lg-7">
+    {% if is_manager %}
+      <div class="panel mb-3">
+        <h2 class="panel-title">Manual Attendance Override (Host / Chapter Admin)</h2>
+        <form method="post" action="{% url 'meeting_attendance' meeting.pk %}" class="row g-2 align-items-end">
+          {% csrf_token %}
+          <div class="col-md-6">
+            <label class="form-label small" for="overrideMember">Member</label>
+            <select class="form-select" id="overrideMember" name="user_id">
+              {% for m_user in members %}
+                <option value="{{ m_user.pk }}">{{ m_user.get_full_name|default:m_user.username }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small" for="overrideStatus">Status</label>
+            <select class="form-select" id="overrideStatus" name="status">
+              <option value="attended">Attended</option>
+              <option value="absent">Absent</option>
+              <option value="invited">Invited</option>
+            </select>
+          </div>
+          <div class="col-md-2">
+            <button type="submit" class="btn btn-primary w-100">Save</button>
+          </div>
+        </form>
+      </div>
+    {% endif %}
+
+    <div class="panel table-responsive">
+      <h2 class="panel-title">Attendance Roster</h2>
+      {% if attendance_rows %}
+        <table class="table align-middle">
+          <thead><tr><th>Member</th><th>Status</th><th>Method</th><th>Timestamp</th></tr></thead>
+          <tbody>
+            {% for row in attendance_rows %}
+              <tr>
+                <td><strong>{{ row.user.get_full_name|default:row.user.username }}</strong></td>
+                <td>{% include 'components/common/badge.html' with label=row.get_status_display tone='green' %}</td>
+                <td class="small">{{ row.get_checkin_method_display }}</td>
+                <td class="small text-muted">{% if row.checked_in_at %}{{ row.checked_in_at|date:"M d, Y H:i" }}{% else %}—{% endif %}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      {% else %}
+        {% include 'components/common/empty_state.html' with icon='bi-qr-code' title='No check-ins recorded yet' message='Share the QR matrix or short check-in code at the start of your meeting.' %}
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

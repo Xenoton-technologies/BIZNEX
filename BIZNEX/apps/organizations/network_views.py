@@ -427,18 +427,26 @@ def connection_update(request, pk, action):
 
 @login_required
 def network_testimonials(request):
+    from .utils import get_chapter_settings, record_audit_log
     organizations = accessible_organizations(request.user)
-    testimonials = MemberTestimonial.objects.filter(
-        organization__in=organizations,
-        member__status='active',
-    ).select_related('organization', 'member__user', 'author')
-    page_obj = Paginator(testimonials, 12).get_page(request.GET.get('page'))
     leader_organization_ids = set(OrganizationMembership.objects.filter(
         organization__in=organizations,
         user=request.user,
         is_active=True,
         role__in=LEADERSHIP_ROLES,
     ).values_list('organization_id', flat=True))
+    testimonials = MemberTestimonial.objects.filter(
+        organization__in=organizations,
+        member__status='active',
+    ).select_related('organization', 'member__user', 'author', 'approved_by')
+    if not request.user.is_superuser:
+        testimonials = testimonials.filter(
+            Q(is_approved=True, is_public=True, consent_given=True)
+            | Q(author=request.user)
+            | Q(member__user=request.user)
+            | Q(organization_id__in=leader_organization_ids)
+        ).distinct()
+    page_obj = Paginator(testimonials, 12).get_page(request.GET.get('page'))
     testimonials_with_permissions = [
         (testimonial, request.user.is_superuser or testimonial.author_id == request.user.pk
          or testimonial.organization_id in leader_organization_ids)
@@ -457,21 +465,62 @@ def network_testimonials(request):
                 testimonial = form.save(commit=False)
                 testimonial.organization = member.organization
                 testimonial.author = request.user
+                cfg = get_chapter_settings(member.organization)
+                if 'consent_given' not in request.POST:
+                    testimonial.consent_given = True
+                if 'is_public' not in request.POST:
+                    testimonial.is_public = True
+                if cfg and cfg.require_testimonial_approval and member.organization_id not in leader_organization_ids and not request.user.is_superuser:
+                    testimonial.is_approved = False
+                else:
+                    testimonial.is_approved = True
+                    testimonial.approved_by = request.user
                 testimonial.save()
-                AuditLog.objects.create(
-                    organization=member.organization,
-                    actor=request.user,
-                    action='Member testimonial created',
+                record_audit_log(
+                    member.organization, request.user, 'Member testimonial created',
                     details=f'Testimonial for member profile #{member.pk}',
+                    model_name='MemberTestimonial', object_id=testimonial.pk,
                 )
-                messages.success(request, 'Your testimonial has been shared with the chapter.')
+                messages.success(request, 'Your testimonial has been saved.')
                 return redirect('network_testimonials')
     return render(request, 'organizations/network_testimonials.html', {
         'organizations': organizations,
         'testimonials_with_permissions': testimonials_with_permissions,
+        'leader_organization_ids': leader_organization_ids,
         'page_obj': page_obj,
         'form': form,
     })
+
+
+@login_required
+@require_POST
+def testimonial_review(request, pk, action):
+    from django.core.exceptions import PermissionDenied
+    from .utils import record_audit_log
+    if action not in {'approve', 'hide'}:
+        raise Http404
+    testimonial = get_object_or_404(
+        MemberTestimonial.objects.select_related('organization', 'member'),
+        pk=pk,
+        organization__in=accessible_organizations(request.user),
+    )
+    can_moderate = (
+        request.user.is_superuser
+        or testimonial.member.user_id == request.user.pk
+        or _is_chapter_leader(request.user, testimonial.organization)
+    )
+    if not can_moderate:
+        raise PermissionDenied
+    testimonial.is_approved = (action == 'approve')
+    testimonial.approved_by = request.user
+    testimonial.save(update_fields=['is_approved', 'approved_by'])
+    record_audit_log(
+        testimonial.organization, request.user, f'Member testimonial {action}d',
+        details=f'Testimonial #{testimonial.pk}',
+        model_name='MemberTestimonial', object_id=testimonial.pk,
+    )
+    messages.success(request, f'Testimonial {"approved" if action == "approve" else "hidden"}.')
+    return redirect('network_testimonials')
 
 
 @login_required
@@ -763,6 +812,7 @@ def chapter_goal_delete(request, pk):
             details=title,
         )
         messages.success(request, 'Goal deleted.')
+        return redirect(f"{reverse('chapter_goals')}?organization={organization_id}")
     return redirect('chapter_goals')
 
 
@@ -785,6 +835,8 @@ def chapter_news(request):
             else:
                 post = form.save(commit=False)
                 post.author = request.user
+                if request.POST.get('save_draft') == '1':
+                    post.is_published = False
                 post.save()
                 AuditLog.objects.create(
                     organization=organization,
@@ -792,7 +844,10 @@ def chapter_news(request):
                     action='Chapter news published' if post.is_published else 'Chapter news drafted',
                     details=post.title,
                 )
-                messages.success(request, 'Chapter update saved.')
+                messages.success(
+                    request,
+                    'Chapter update published.' if post.is_published else 'Chapter update saved as draft.',
+                )
                 return redirect(f"{reverse('chapter_news')}?organization={organization.pk}")
     return render(request, 'organizations/chapter_news.html', {
         'organizations': organizations,
@@ -805,16 +860,42 @@ def chapter_news(request):
 
 @login_required
 @require_POST
-def chapter_news_delete(request, pk):
+def chapter_news_publish(request, pk):
     post = get_object_or_404(
         ChapterNews,
         pk=pk,
         organization__in=accessible_organizations(request.user),
     )
     if post.author_id != request.user.pk and not _is_chapter_leader(request.user, post.organization):
+        messages.error(request, 'Only chapter admins and leaders can publish this update.')
+    else:
+        if not post.is_published:
+            post.is_published = True
+            post.save(update_fields=['is_published'])
+            AuditLog.objects.create(
+                organization=post.organization,
+                actor=request.user,
+                action='Chapter news published',
+                details=post.title,
+            )
+            messages.success(request, 'Chapter draft published.')
+        else:
+            messages.info(request, 'Chapter update is already published.')
+    return redirect(f"{reverse('chapter_news')}?organization={post.organization_id}")
+
+
+@login_required
+@require_POST
+def chapter_news_delete(request, pk):
+    post = get_object_or_404(
+        ChapterNews,
+        pk=pk,
+        organization__in=accessible_organizations(request.user),
+    )
+    organization_id = post.organization_id
+    if post.author_id != request.user.pk and not _is_chapter_leader(request.user, post.organization):
         messages.error(request, 'You can remove only your own updates.')
     else:
-        organization_id = post.organization_id
         title = post.title
         post.delete()
         AuditLog.objects.create(
@@ -824,7 +905,7 @@ def chapter_news_delete(request, pk):
             details=title,
         )
         messages.success(request, 'Chapter update removed.')
-    return redirect('chapter_news')
+    return redirect(f"{reverse('chapter_news')}?organization={organization_id}")
 
 
 @login_required
@@ -968,7 +1049,7 @@ def chapter_document_delete(request, pk):
     )
     if document.uploaded_by_id != request.user.pk and not _is_chapter_leader(request.user, document.organization):
         messages.error(request, 'You can delete only documents you uploaded.')
-        return redirect('chapter_documents')
+        return redirect(f"{reverse('chapter_documents')}?organization={document.organization_id}")
     organization_id = document.organization_id
     title = document.title
     document.file.delete(save=False)
@@ -980,7 +1061,7 @@ def chapter_document_delete(request, pk):
         details=title,
     )
     messages.success(request, 'Chapter document removed.')
-    return redirect('chapter_documents')
+    return redirect(f"{reverse('chapter_documents')}?organization={organization_id}")
 
 
 @login_required
@@ -989,13 +1070,16 @@ def chapter_messages(request):
     organization = _chapter_for_request(request, organizations)
     messages_queryset = ChapterMessage.objects.filter(
         organization__in=organizations,
-    ).filter(Q(sender=request.user) | Q(recipient=request.user)).select_related(
+    ).select_related(
         'organization', 'sender', 'recipient',
     )
     if organization:
         messages_queryset = messages_queryset.filter(organization=organization)
     sent_box = request.GET.get('box') == 'sent'
-    messages_queryset = messages_queryset.filter(sender=request.user) if sent_box else messages_queryset.filter(recipient=request.user)
+    if sent_box:
+        messages_queryset = messages_queryset.filter(sender=request.user, deleted_by_sender=False)
+    else:
+        messages_queryset = messages_queryset.filter(recipient=request.user, deleted_by_recipient=False)
     form = ChapterMessageForm(organizations=organizations, user=request.user, initial={'organization': organization})
     if request.method == 'POST':
         form = ChapterMessageForm(request.POST, organizations=organizations, user=request.user)
@@ -1034,6 +1118,7 @@ def chapter_messages(request):
         'unread_message_count': ChapterMessage.objects.filter(
             organization__in=organizations,
             recipient=request.user,
+            deleted_by_recipient=False,
             read_at__isnull=True,
         ).count(),
     })
@@ -1046,11 +1131,50 @@ def chapter_message_detail(request, pk):
         pk=pk,
         organization__in=accessible_organizations(request.user),
     )
-    if request.user.pk not in {message_record.sender_id, message_record.recipient_id}:
+    is_sender = message_record.sender_id == request.user.pk and not message_record.deleted_by_sender
+    is_recipient = message_record.recipient_id == request.user.pk and not message_record.deleted_by_recipient
+    if not (is_sender or is_recipient):
         raise Http404
-    if message_record.recipient_id == request.user.pk and message_record.read_at is None:
+    if is_recipient and message_record.read_at is None:
         message_record.read_at = timezone.now()
         message_record.save(update_fields=['read_at'])
     return render(request, 'organizations/chapter_message_detail.html', {
         'chapter_message': message_record,
     })
+
+
+@login_required
+@require_POST
+def chapter_message_delete(request, pk):
+    message_record = get_object_or_404(
+        ChapterMessage,
+        pk=pk,
+        organization__in=accessible_organizations(request.user),
+    )
+    if request.user.pk not in {message_record.sender_id, message_record.recipient_id}:
+        raise Http404
+    organization_id = message_record.organization_id
+    subject = message_record.subject
+    box = request.POST.get('box') or ('inbox' if message_record.recipient_id == request.user.pk else 'sent')
+    update_fields = []
+    if message_record.sender_id == request.user.pk and not message_record.deleted_by_sender:
+        message_record.deleted_by_sender = True
+        update_fields.append('deleted_by_sender')
+    if message_record.recipient_id == request.user.pk and not message_record.deleted_by_recipient:
+        message_record.deleted_by_recipient = True
+        update_fields.append('deleted_by_recipient')
+    if message_record.deleted_by_sender and message_record.deleted_by_recipient:
+        message_record.delete()
+    elif update_fields:
+        message_record.save(update_fields=update_fields)
+    AuditLog.objects.create(
+        organization_id=organization_id,
+        actor=request.user,
+        action='Chapter message deleted',
+        details=subject,
+    )
+    messages.success(request, 'Message deleted.')
+    query = f'?organization={organization_id}'
+    if box == 'sent':
+        query += '&box=sent'
+    return redirect(f"{reverse('chapter_messages')}{query}")

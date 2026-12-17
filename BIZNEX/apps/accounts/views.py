@@ -7,6 +7,7 @@ from django.contrib.auth.forms import AuthenticationForm
 from django.contrib.auth.models import User
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
+from django.core.validators import URLValidator
 from django.contrib.auth.views import PasswordResetView
 from django import forms
 from django.http import JsonResponse
@@ -260,8 +261,29 @@ def save_theme_preference(request):
     return response
 
 
+@require_POST
+def set_language_preference(request):
+    lang = request.POST.get('language', 'en').strip().lower()
+    if lang not in ('en', 'ta'):
+        lang = 'en'
+    if request.user.is_authenticated:
+        profile_obj, _ = UserProfile.objects.get_or_create(user=request.user)
+        profile_obj.language = lang
+        profile_obj.save(update_fields=['language', 'updated_at'])
+    next_url = request.POST.get('next') or request.META.get('HTTP_REFERER') or '/'
+    if not url_has_allowed_host_and_scheme(next_url, allowed_hosts={request.get_host()}, require_https=request.is_secure()):
+        next_url = '/'
+    response = redirect(next_url)
+    response.set_cookie('bmc_lang', lang, max_age=31536000, path='/', samesite='Lax', secure=request.is_secure())
+    return response
+
+
 @login_required
 def profile(request):
+    from io import BytesIO
+    from PIL import Image, UnidentifiedImageError
+    from apps.organizations.utils import record_audit_log
+
     profile, _ = UserProfile.objects.get_or_create(user=request.user)
     profile_errors = {}
     if request.method == 'POST':
@@ -278,39 +300,118 @@ def profile(request):
             profile_errors['email'] = 'Enter a valid email address.'
         elif User.objects.exclude(pk=request.user.pk).filter(email__iexact=email).exists():
             profile_errors['email'] = 'Another account already uses this email address.'
-        if not profile_errors:
-            first_name_changed = request.user.first_name != first_name
-            last_name_changed = request.user.last_name != last_name
-            email_changed = request.user.email != email
-            theme_mode = request.POST.get('theme_mode', profile.theme_mode)
-            accent = request.POST.get('accent', profile.accent)
-            if theme_mode not in ('light', 'dark', 'system'):
-                profile_errors['theme_mode'] = 'Choose a supported appearance.'
-            if accent not in ('ocean', 'indigo', 'sky', 'lavender', 'teal', 'rose'):
-                profile_errors['accent'] = 'Choose a supported accent palette.'
+
+        theme_mode = request.POST.get('theme_mode', profile.theme_mode)
+        accent = request.POST.get('accent', profile.accent)
+        language = request.POST.get('language', profile.language)
+        if theme_mode not in ('light', 'dark', 'system'):
+            profile_errors['theme_mode'] = 'Choose a supported appearance.'
+        if accent not in ('ocean', 'indigo', 'sky', 'lavender', 'teal', 'rose'):
+            profile_errors['accent'] = 'Choose a supported accent palette.'
+        if language not in ('en', 'ta'):
+            profile_errors['language'] = 'Choose a supported language.'
+
+        raw_website = request.POST.get('website', profile.website).strip()
+        website = raw_website
+        if website:
+            if '://' not in website:
+                website = f'https://{website}'
+            try:
+                URLValidator(schemes=['http', 'https'])(website)
+            except DjangoValidationError:
+                profile_errors['website'] = 'Enter a valid website URL (for example https://example.com).'
+
+        avatar_file = request.FILES.get('avatar')
+        if avatar_file:
+            if avatar_file.size > 2 * 1024 * 1024:
+                profile_errors['avatar'] = 'Profile photo must be 2 MB or smaller.'
+            else:
+                try:
+                    raw_bytes = avatar_file.read()
+                    img = Image.open(BytesIO(raw_bytes))
+                    fmt = (img.format or '').upper()
+                    img.verify()
+                    if fmt not in ('JPEG', 'JPG', 'PNG', 'WEBP'):
+                        profile_errors['avatar'] = 'Upload a JPEG, PNG, or WebP image.'
+                    else:
+                        avatar_file.seek(0)
+                except (UnidentifiedImageError, OSError):
+                    profile_errors['avatar'] = 'Upload a valid image file.'
+
         if not profile_errors:
             phone = request.POST.get('phone', profile.phone).strip()
             city = request.POST.get('city', profile.city).strip()
             bio = request.POST.get('bio', profile.bio).strip()
             share_contact = request.POST.get('share_contact') == 'on'
+            notify_in_app = request.POST.get('notify_in_app') == 'on'
+            notify_email = request.POST.get('notify_email') == 'on'
+            notify_push = request.POST.get('notify_push') == 'on'
+
+            first_name_changed = request.user.first_name != first_name
+            last_name_changed = request.user.last_name != last_name
+            email_changed = request.user.email != email
             profile_changed = (
-                profile.phone != phone or profile.city != city or profile.bio != bio
+                bool(avatar_file)
+                or profile.phone != phone
+                or profile.city != city
+                or profile.website != website
+                or profile.bio != bio
                 or profile.share_contact != share_contact
-                or profile.theme_mode != theme_mode or profile.accent != accent
+                or profile.theme_mode != theme_mode
+                or profile.accent != accent
+                or profile.language != language
+                or profile.notify_in_app != notify_in_app
+                or profile.notify_email != notify_email
+                or profile.notify_push != notify_push
             )
             if not (first_name_changed or last_name_changed or email_changed or profile_changed):
                 messages.info(request, 'No changes were made.')
             else:
+                prev_snapshot = {
+                    'city': profile.city,
+                    'website': profile.website,
+                    'share_contact': profile.share_contact,
+                    'language': profile.language,
+                }
                 request.user.first_name = first_name
                 request.user.last_name = last_name
                 request.user.email = email
                 request.user.save(update_fields=['first_name', 'last_name', 'email'])
+                if avatar_file:
+                    profile.avatar = avatar_file
                 profile.phone = phone
                 profile.city = city
+                profile.website = website
                 profile.bio = bio
                 profile.share_contact = share_contact
                 profile.theme_mode = theme_mode
                 profile.accent = accent
-                profile.save(update_fields=['phone', 'city', 'bio', 'share_contact', 'theme_mode', 'accent', 'updated_at'])
+                profile.language = language
+                profile.notify_in_app = notify_in_app
+                profile.notify_email = notify_email
+                profile.notify_push = notify_push
+                profile.save()
+                membership = OrganizationMembership.objects.filter(user=request.user, is_active=True).select_related('organization').first()
+                record_audit_log(
+                    membership.organization if membership else None,
+                    request.user,
+                    'Profile updated',
+                    details=f'Updated profile for {request.user.username}',
+                    model_name='UserProfile',
+                    object_id=profile.pk,
+                    previous_value=prev_snapshot,
+                    new_value={'city': city, 'website': website, 'share_contact': share_contact, 'language': language},
+                )
                 messages.success(request, 'Profile updated successfully.')
-    return render(request, 'accounts/profile.html', {'profile': profile, 'profile_errors': profile_errors})
+            response = render(request, 'accounts/profile.html', {
+                'profile': profile,
+                'profile_errors': profile_errors,
+                'submitted_website': website,
+            })
+            response.set_cookie('bmc_lang', language, max_age=31536000, path='/', samesite='Lax', secure=request.is_secure())
+            return response
+    return render(request, 'accounts/profile.html', {
+        'profile': profile,
+        'profile_errors': profile_errors,
+        'submitted_website': request.POST.get('website', profile.website).strip() if request.method == 'POST' else profile.website,
+    })

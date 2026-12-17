@@ -5,6 +5,7 @@ from django.core import mail
 from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 
+from apps.accounts.models import UserProfile
 from apps.organizations.models import Organization, OrganizationMembership
 
 
@@ -204,7 +205,7 @@ class ReusableLoginArchitectureTests(TestCase):
         self.assertContains(response, 'Privacy Policy')
         self.assertContains(response, 'class="auth-overview-btn')
         self.assertContains(response, 'href="/" class="auth-overview-btn')
-        self.assertContains(response, 'design-system.css?v=12')
+        self.assertContains(response, 'design-system.css?v=14')
         self.assertContains(response, 'js/core/csrf.js')
         self.assertContains(response, 'js/core/http.js')
         self.assertContains(response, 'js/core/validation.js')
@@ -499,3 +500,104 @@ class ReusableLoginArchitectureTests(TestCase):
         self.assertEqual(dup_email_resp.status_code, 200)
         self.assertContains(dup_email_resp, 'An account already uses this email address.')
         self.assertFalse(User.objects.filter(username='unique_user_99').exists())
+
+
+from io import BytesIO
+import tempfile
+from PIL import Image
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import override_settings
+
+
+@override_settings(PASSWORD_HASHERS=['django.contrib.auth.hashers.MD5PasswordHasher'])
+class LanguageAndAvatarUploadTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(
+            'lang_user',
+            email='lang@bmc.local',
+            password='Password123!',
+            first_name='Arun',
+            last_name='Kumar',
+        )
+        UserProfile.objects.get_or_create(user=self.user)
+
+    def test_language_toggle_switches_between_english_and_tamil(self):
+        self.client.force_login(self.user)
+        resp_ta = self.client.post(reverse('set_language_preference'), {'language': 'ta', 'next': '/dashboard/'}, follow=True)
+        self.assertEqual(resp_ta.status_code, 200)
+        self.user.profile.refresh_from_db()
+        self.assertEqual(self.user.profile.language, 'ta')
+        self.assertContains(resp_ta, 'பரிந்துரைகள்')
+
+        resp_en = self.client.post(reverse('set_language_preference'), {'language': 'en', 'next': '/dashboard/'}, follow=True)
+        self.assertEqual(resp_en.status_code, 200)
+        self.user.profile.refresh_from_db()
+        self.assertEqual(self.user.profile.language, 'en')
+        self.assertContains(resp_en, 'Referrals')
+
+    def test_profile_avatar_upload_validates_image_and_persists_notifications(self):
+        self.client.force_login(self.user)
+        bad_file = SimpleUploadedFile('not_image.txt', b'not an image', content_type='text/plain')
+        bad_resp = self.client.post(reverse('profile'), {
+            'first_name': 'Arun',
+            'last_name': 'Kumar',
+            'email': 'lang@bmc.local',
+            'language': 'en',
+            'theme_mode': 'light',
+            'accent': 'ocean',
+            'avatar': bad_file,
+        })
+        self.assertEqual(bad_resp.status_code, 200)
+        self.assertContains(bad_resp, 'Upload a valid image file.')
+
+        with tempfile.TemporaryDirectory() as tmp_media:
+            with override_settings(MEDIA_ROOT=tmp_media):
+                buf = BytesIO()
+                Image.new('RGB', (16, 16), color=(6, 78, 43)).save(buf, format='PNG')
+                good_img = SimpleUploadedFile('avatar.png', buf.getvalue(), content_type='image/png')
+                good_resp = self.client.post(reverse('profile'), {
+                    'first_name': 'Arun',
+                    'last_name': 'Kumar',
+                    'email': 'lang@bmc.local',
+                    'language': 'ta',
+                    'theme_mode': 'dark',
+                    'accent': 'ocean',
+                    'notify_in_app': 'on',
+                    'notify_push': 'on',
+                    'avatar': good_img,
+                })
+                self.assertEqual(good_resp.status_code, 200)
+                self.user.profile.refresh_from_db()
+                self.assertTrue(bool(self.user.profile.avatar))
+                self.assertEqual(self.user.profile.language, 'ta')
+                self.assertTrue(self.user.profile.notify_push)
+                self.assertFalse(self.user.profile.notify_email)
+
+    def test_profile_website_validation_and_persistence(self):
+        self.client.force_login(self.user)
+        invalid_resp = self.client.post(reverse('profile'), {
+            'first_name': 'Arun',
+            'last_name': 'Kumar',
+            'email': 'lang@bmc.local',
+            'language': 'en',
+            'theme_mode': 'light',
+            'accent': 'ocean',
+            'website': 'not-a-valid-url',
+        })
+        self.assertEqual(invalid_resp.status_code, 200)
+        self.assertContains(invalid_resp, 'Enter a valid website URL')
+
+        valid_resp = self.client.post(reverse('profile'), {
+            'first_name': 'Arun',
+            'last_name': 'Kumar',
+            'email': 'lang@bmc.local',
+            'language': 'en',
+            'theme_mode': 'light',
+            'accent': 'ocean',
+            'website': 'https://bmc-madurai.example.com',
+        })
+        self.assertEqual(valid_resp.status_code, 200)
+        self.user.profile.refresh_from_db()
+        self.assertEqual(self.user.profile.website, 'https://bmc-madurai.example.com')
+        refreshed = self.client.get(reverse('profile'))
+        self.assertContains(refreshed, 'https://bmc-madurai.example.com')

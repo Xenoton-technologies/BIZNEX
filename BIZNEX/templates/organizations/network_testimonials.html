@@ -1,8 +1,80 @@
 {% extends 'base.html' %}
 {% block title %}Testimonials | {{ brand.title }}{% endblock %}
 {% block content %}
-<div class="page-heading"><div><span class="dashboard-eyebrow">Network</span><h1>Testimonials</h1><p>Recognize the value members bring to your chapter.</p></div></div>
-<div class="row g-3"><div class="col-xl-8"><div class="row g-3">
-{% for testimonial, can_delete in testimonials_with_permissions %}<div class="col-md-6"><article class="testimonial-card"><div class="testimonial-quote"><i class="bi bi-quote"></i></div><blockquote>{{ testimonial.content }}</blockquote><div class="testimonial-author"><span class="network-person-avatar">{{ testimonial.member.user.first_name|first|default:testimonial.member.user.username|first|upper }}</span><div><strong>{{ testimonial.member.user.get_full_name|default:testimonial.member.user.username }}</strong><small>{{ testimonial.member.business_name|default:'Chapter member' }} · {{ testimonial.organization.name }}</small></div></div><div class="testimonial-byline">Shared by {{ testimonial.author.get_full_name|default:testimonial.author.username }} · {{ testimonial.created_at|date:'M j, Y' }}</div>{% if can_delete %}<form method="post" action="{% url 'testimonial_delete' testimonial.pk %}" class="mt-3" data-confirm="Remove this testimonial?">{% csrf_token %}<button class="btn btn-sm btn-light" type="submit"><i class="bi bi-trash me-1"></i>Remove</button></form>{% endif %}</article></div>{% empty %}<div class="col-12"><div class="network-empty-panel"><span class="network-feature-icon"><i class="bi bi-chat-quote"></i></span><h2>No testimonials shared</h2><p>Write a thoughtful recommendation to celebrate a chapter member.</p></div></div>{% endfor %}
-</div>{% include 'organizations/_pagination.html' %}</div><div class="col-xl-4"><section class="panel network-form-panel"><span class="dashboard-eyebrow">Member recognition</span><h2>Write a testimonial</h2><form method="post" novalidate>{% csrf_token %}{% for field in form %}<div class="mb-3"><label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% for error in field.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}</div>{% endfor %}<button class="btn btn-primary w-100" type="submit"><i class="bi bi-send me-1"></i>Share testimonial</button></form></section></div></div>
+<div class="page-heading"><div><span class="dashboard-eyebrow">F17 Testimonials &amp; Endorsements</span><h1>Testimonials</h1><p>Recognize verified member value with consent and chapter moderation controls.</p></div></div>
+<div class="row g-3">
+  <div class="col-xl-8">
+    <div class="row g-3">
+      {% for testimonial, can_delete in testimonials_with_permissions %}
+        <div class="col-md-6">
+          <article class="testimonial-card">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <div class="testimonial-quote"><i class="bi bi-quote"></i></div>
+              <div class="d-flex gap-1">
+                {% if testimonial.is_approved %}
+                  {% include 'components/common/badge.html' with label='Approved' tone='green' %}
+                {% else %}
+                  {% include 'components/common/badge.html' with label='Pending Approval' tone='warning' %}
+                {% endif %}
+                {% if testimonial.is_public %}
+                  {% include 'components/common/badge.html' with label='Public' tone='gold' %}
+                {% endif %}
+              </div>
+            </div>
+            <blockquote>{{ testimonial.content }}</blockquote>
+            <div class="testimonial-author">
+              <span class="network-person-avatar">{{ testimonial.member.user.first_name|first|default:testimonial.member.user.username|first|upper }}</span>
+              <div>
+                <strong>{{ testimonial.member.user.get_full_name|default:testimonial.member.user.username }}</strong>
+                <small>{{ testimonial.member.business_name|default:'Chapter member' }} · {{ testimonial.organization.name }}</small>
+              </div>
+            </div>
+            <div class="testimonial-byline">Shared by {{ testimonial.author.get_full_name|default:testimonial.author.username }} · {{ testimonial.created_at|date:'M j, Y' }}</div>
+            <div class="d-flex flex-wrap gap-1 mt-3">
+              {% if request.user.is_superuser or testimonial.member.user_id == request.user.pk or testimonial.organization_id in leader_organization_ids %}
+                {% if not testimonial.is_approved %}
+                  <form method="post" action="{% url 'testimonial_review' testimonial.pk 'approve' %}">{% csrf_token %}<button class="btn btn-sm btn-primary" type="submit">Approve</button></form>
+                {% else %}
+                  <form method="post" action="{% url 'testimonial_review' testimonial.pk 'hide' %}">{% csrf_token %}<button class="btn btn-sm btn-light" type="submit">Hide</button></form>
+                {% endif %}
+              {% endif %}
+              {% if can_delete %}
+                <form method="post" action="{% url 'testimonial_delete' testimonial.pk %}" data-confirm="Remove this testimonial?">{% csrf_token %}<button class="btn btn-sm btn-light text-danger" type="submit"><i class="bi bi-trash me-1"></i>Remove</button></form>
+              {% endif %}
+            </div>
+          </article>
+        </div>
+      {% empty %}
+        <div class="col-12">
+          <div class="network-empty-panel"><span class="network-feature-icon"><i class="bi bi-chat-quote"></i></span><h2>No testimonials shared</h2><p>Write a thoughtful recommendation to celebrate a chapter member.</p></div>
+        </div>
+      {% endfor %}
+    </div>
+    {% include 'organizations/_pagination.html' %}
+  </div>
+  <div class="col-xl-4">
+    <section class="panel network-form-panel">
+      <span class="dashboard-eyebrow">Member recognition</span>
+      <h2>Write a testimonial</h2>
+      <form method="post" class="premium-form" novalidate>
+        {% csrf_token %}
+        {% for field in form %}
+          <div class="mb-3">
+            {% if field.field.widget.input_type == 'checkbox' %}
+              <label class="premium-form-check" for="{{ field.id_for_label }}">
+                {{ field }}
+                <span>{{ field.label }}</span>
+              </label>
+            {% else %}
+              <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+              {{ field }}
+            {% endif %}
+            {% for error in field.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+          </div>
+        {% endfor %}
+        <button class="btn btn-primary w-100" type="submit"><i class="bi bi-send me-1"></i>Share testimonial</button>
+      </form>
+    </section>
+  </div>
+</div>
 {% endblock %}

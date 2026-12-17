@@ -1,0 +1,56 @@
+{% extends 'base.html' %}
+{% block title %}AI Meeting Notes Converter | {{ brand.title }}{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div>
+    <span class="dashboard-eyebrow">F12 Structured Meeting Notes Converter</span>
+    <h1>Convert Meeting Notes to Action Items</h1>
+    <p>Paste rough One-to-One or chapter notes to extract structured action items and follow-up drafts.</p>
+  </div>
+  <a class="btn btn-light" href="{% url 'task_list' %}"><i class="bi bi-check2-square me-1"></i>Follow-up Tasks</a>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-5">
+    <form method="post" class="panel premium-form">
+      {% csrf_token %}
+      <label class="form-label" for="rawNotesInput">Meeting Notes</label>
+      <textarea id="rawNotesInput" name="notes" rows="9" class="form-control" placeholder="Discussed Q2 website redesign opportunity.&#10;Action: Send portfolio link tomorrow&#10;Follow up with Ramesh next week" required>{{ raw_notes }}</textarea>
+      <button type="submit" class="btn btn-primary w-100 mt-3"><i class="bi bi-stars me-1"></i>Extract Summary &amp; Action Items</button>
+    </form>
+  </div>
+
+  <div class="col-lg-7">
+    {% if extracted %}
+      <div class="panel mb-3">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <h2 class="panel-title mb-0">Extracted Summary</h2>
+          {% include 'components/common/badge.html' with label=extracted.mode tone='gold' %}
+        </div>
+        <p class="small text-muted">{{ extracted.notice }}</p>
+        <p class="mb-3">{{ extracted.summary }}</p>
+
+        <h6>Draft Follow-up Message</h6>
+        <textarea class="form-control mb-3" rows="3" readonly>{{ extracted.draft_followup }}</textarea>
+
+        <h6>Action Items</h6>
+        {% for item in extracted.action_items %}
+          <div class="border rounded p-2 mb-2 d-flex justify-content-between align-items-center gap-2">
+            <div class="small">
+              <strong>{{ item.task }}</strong>
+              <div class="text-muted">Owner: {{ item.owner }} · Hint: {{ item.due_hint }}</div>
+            </div>
+            <a href="{% url 'task_list' %}" class="btn btn-sm btn-light text-nowrap">Save in Tasks</a>
+          </div>
+        {% empty %}
+          <p class="small text-muted">No concrete action lines identified.</p>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="panel">
+        {% include 'components/common/empty_state.html' with icon='bi-journal-text' title='Paste meeting notes to begin' message='Your notes are processed strictly within your session. You review every item before saving.' %}
+      </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

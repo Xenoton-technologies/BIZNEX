@@ -15,6 +15,15 @@
   </form>
 
   <div class="topbar-actions">
+    <form method="post" action="{% url 'set_language_preference' %}" class="d-inline-flex align-items-center" title="{{ t.language_label }}">
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{{ request.get_full_path }}">
+      <input type="hidden" name="language" value="{% if current_lang == 'ta' %}en{% else %}ta{% endif %}">
+      <button type="submit" class="icon-btn px-2 w-auto fw-bold small" aria-label="Switch language" style="font-size:11px;min-width:38px;">
+        {% if current_lang == 'ta' %}EN{% else %}த{% endif %}
+      </button>
+    </form>
+
     <button
       type="button"
       class="icon-btn"

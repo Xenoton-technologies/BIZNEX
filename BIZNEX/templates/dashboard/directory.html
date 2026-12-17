@@ -7,11 +7,24 @@
     <h1>Business Directory</h1>
     <p>Discover active businesses across your authorized {{ brand.name }} chapters</p>
   </div>
+  <a class="btn btn-primary" href="{% url 'smart_matching' %}"><i class="bi bi-compass me-1"></i>Smart Referral Match</a>
 </div>
 <form class="premium-filter panel mb-3" method="get">
   <div class="row g-2">
-    <div class="col-md-7"><input class="form-control" name="q" value="{{ request.GET.q }}" placeholder="Search name, business or skills"></div>
-    <div class="col-md-3"><input class="form-control" name="category" value="{{ request.GET.category }}" placeholder="Business category"></div>
+    <div class="col-md-5">
+      {% include 'components/common/search_field.html' with name='q' value=query placeholder='Search name, business, ICP, or skills' %}
+    </div>
+    <div class="col-md-3">
+      <select class="form-select" name="category" aria-label="Business category">
+        <option value="">All categories</option>
+        {% for c in categories %}
+          <option value="{{ c.name }}" {% if selected_category == c.name %}selected{% endif %}>{{ c.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2">
+      <input class="form-control" name="location" value="{{ selected_location }}" placeholder="City / area">
+    </div>
     <div class="col-md-2"><button class="btn btn-primary w-100">Search</button></div>
   </div>
 </form>
@@ -22,10 +35,11 @@
       <div class="flex-1 min-w-0">
         <h5><a href="{% url 'member_detail' member.pk %}">{{ member.user.get_full_name|default:member.user.username }}</a></h5>
         <p class="text-muted mb-1">{{ member.business_name|default:'Business not specified' }}</p>
-        <small>{{ member.industry|default:'Category not specified' }}</small>
-        <div class="small mt-2">{{ member.organization.name }}</div>
+        <small>{{ member.industry|default:'Category not specified' }}{% if member.service_areas %} · {{ member.service_areas }}{% endif %}</small>
+        <div class="small mt-2">{{ member.organization.name }}{% if member.user.profile.share_contact and member.user.profile.website %} · <a href="{{ member.user.profile.website }}" target="_blank" rel="noopener noreferrer">Website</a>{% endif %}</div>
         <div class="d-flex flex-wrap gap-1 mt-3">
           <a href="{% url 'member_detail' member.pk %}" class="btn btn-sm btn-light">Profile</a>
+          <a href="{% url 'member_showcase' member.pk %}" class="btn btn-sm btn-light">Showcase</a>
           <a href="{% url 'referral_create' %}?recipient={{ member.user_id }}&amp;organization={{ member.organization_id }}" class="btn btn-sm btn-primary">Refer</a>
           <a href="{% url 'meeting_create' %}?participant={{ member.user_id }}&amp;organization={{ member.organization_id }}" class="btn btn-sm btn-light">1-to-1</a>
         </div>

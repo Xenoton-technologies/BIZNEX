@@ -1,1 +1,23 @@
-{% extends 'base.html' %}{% block nav_referrals %}active{% endblock %}{% block content %}<div class="page-heading"><div><span class="dashboard-eyebrow">Opportunity</span><h1>Create referral</h1><p>Share a qualified business opportunity with an authorized member.</p></div></div><form method="post" class="premium-form panel"><div class="premium-form-grid">{% csrf_token %}{{ form.as_p }}</div><div class="premium-form-actions"><button class="btn btn-primary" type="submit">Send referral</button><a class="btn btn-light" href="{% url 'referral_list' %}">Cancel</a></div></form>{% endblock %}
+{% extends 'base.html' %}
+{% block title %}{% if editing %}Edit Referral{% else %}Create Referral{% endif %} | {{ brand.title }}{% endblock %}
+{% block nav_referrals %}active{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div>
+    <span class="dashboard-eyebrow">Opportunity</span>
+    <h1>{% if editing %}Edit referral{% else %}Create referral{% endif %}</h1>
+    <p>Share a qualified business opportunity with an authorized member.</p>
+  </div>
+</div>
+<form method="post" class="premium-form panel" novalidate>
+  {% csrf_token %}
+  <div class="premium-form-grid">
+    {% include 'components/common/form_grid_fields.html' %}
+  </div>
+  <div class="premium-form-actions">
+    <button class="btn btn-primary" type="submit">{% if editing %}Save referral{% else %}Send referral{% endif %}</button>
+    {% if not editing %}<button class="btn btn-light" type="submit" name="save_draft" value="1">Save as draft</button>{% endif %}
+    <a class="btn btn-light" href="{% url 'referral_list' %}">Cancel</a>
+  </div>
+</form>
+{% endblock %}

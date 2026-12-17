@@ -231,3 +231,67 @@ class VersionedAPITests(TestCase):
         resp_ceu = self.client.get('/api/v1/learning-credits/')
         self.assertEqual(resp_ceu.status_code, 200)
         self.assertEqual(resp_ceu.data['results'][0]['credits'], 3.0)
+
+    def test_v1_idempotency_optimistic_version_conflict_checkin_tasks_palms_and_sync(self):
+        from datetime import time
+
+        # Idempotent referral creation prevents duplicate rows when same Idempotency-Key sent twice
+        ref_payload = {
+            'organization': self.org.pk,
+            'recipient': self.other_user.pk,
+            'title': 'Mobile Idempotent Referral',
+            'description': 'Created from Flutter offline queue.',
+            'priority': 'high',
+        }
+        headers = {'HTTP_IDEMPOTENCY_KEY': 'flutter-ref-uuid-001'}
+        first_ref = self.client.post('/api/v1/referrals/', ref_payload, format='json', **headers)
+        second_ref = self.client.post('/api/v1/referrals/', ref_payload, format='json', **headers)
+        self.assertEqual(first_ref.status_code, 201)
+        self.assertEqual(second_ref.status_code, 201)
+        self.assertEqual(first_ref.data['id'], second_ref.data['id'])
+        self.assertEqual(Referral.objects.filter(title='Mobile Idempotent Referral').count(), 1)
+
+        # Optimistic version conflict returns 409 Conflict when stale version passed
+        ref_id = first_ref.data['id']
+        stale_patch = self.client.patch(
+            f'/api/v1/referrals/{ref_id}/',
+            {'title': 'Stale Update Attempt', 'version': 99},
+            format='json',
+        )
+        self.assertEqual(stale_patch.status_code, 409)
+
+        # POST /api/v1/tasks/ + toggle
+        task_create = self.client.post('/api/v1/tasks/', {
+            'organization': self.org.pk,
+            'title': 'Follow up mobile client',
+        }, format='json')
+        self.assertEqual(task_create.status_code, 201)
+        task_id = task_create.data['id']
+        toggle_resp = self.client.post('/api/v1/tasks/', {'action': 'toggle', 'task_id': task_id}, format='json')
+        self.assertEqual(toggle_resp.status_code, 200)
+        self.assertEqual(toggle_resp.data['status'], 'completed')
+
+        # POST /api/v1/meetings/<pk>/checkin/ QR check-in + duplicate prevention
+        meeting = Meeting.objects.create(
+            organization=self.org,
+            title='Chapter Weekly Sync',
+            date=timezone.localdate(),
+            time=time(8, 0),
+            created_by=self.user,
+        )
+        first_chk = self.client.post(f'/api/v1/meetings/{meeting.pk}/checkin/', {'code': meeting.checkin_code}, format='json')
+        self.assertEqual(first_chk.status_code, 200)
+        self.assertFalse(first_chk.data['already_checked_in'])
+        second_chk = self.client.post(f'/api/v1/meetings/{meeting.pk}/checkin/', {'code': meeting.checkin_code}, format='json')
+        self.assertTrue(second_chk.data['already_checked_in'])
+
+        # Smart matching, coach, PALMS, chapter health & sync delta endpoints
+        for endpoint in (
+            '/api/v1/matching/?q=design',
+            '/api/v1/coach/',
+            f'/api/v1/palms/?organization={self.org.pk}',
+            f'/api/v1/chapter-health/?organization={self.org.pk}',
+            '/api/v1/sync/',
+        ):
+            r = self.client.get(endpoint)
+            self.assertEqual(r.status_code, 200, msg=f'Expected 200 from {endpoint}')

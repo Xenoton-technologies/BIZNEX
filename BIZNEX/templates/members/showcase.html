@@ -1,0 +1,80 @@
+{% extends 'base.html' %}
+{% block title %}Business Showcase — {{ member.business_name|default:member.user.username }} | {{ brand.title }}{% endblock %}
+{% block nav_members %}active{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div>
+    <span class="dashboard-eyebrow">F10 Member Business Showcase</span>
+    <h1>{{ member.business_name|default:member.user.get_full_name|default:member.user.username }}</h1>
+    <p>{{ member.organization.name }}{% if member.industry %} · {{ member.industry.name }}{% endif %}</p>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <a class="btn btn-light" href="{% url 'member_detail' member.pk %}"><i class="bi bi-arrow-left me-1"></i>Back to Profile</a>
+    {% if member.user_id != request.user.pk %}
+      <a class="btn btn-primary" href="{% url 'referral_create' %}?recipient={{ member.user_id }}&amp;organization={{ member.organization_id }}">
+        <i class="bi bi-arrow-left-right me-1"></i>Refer Business
+      </a>
+    {% endif %}
+    {% if can_edit %}
+      <a class="btn btn-light" href="{% url 'member_edit' member.pk %}"><i class="bi bi-sliders me-1"></i>Visibility Settings</a>
+    {% endif %}
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-8">
+    <div class="panel mb-3">
+      <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
+        <div>
+          <h2 class="panel-title mb-1">{{ member.user.get_full_name|default:member.user.username }}</h2>
+          <p class="text-muted mb-0">{{ member.designation|default:'Chapter Member' }}{% if member.leadership_role_title %} · {{ member.leadership_role_title }}{% endif %}</p>
+        </div>
+        {% include 'components/common/badge.html' with label=member.get_status_display tone='green' %}
+      </div>
+
+      {% if member.bio_description %}
+        <h6>Business Overview</h6>
+        <p>{{ member.bio_description }}</p>
+      {% endif %}
+
+      <div class="row g-3 mt-1">
+        <div class="col-md-6">
+          <div class="p-3 rounded border h-100">
+            <div class="small text-muted fw-semibold mb-1">Products &amp; Services</div>
+            <div>{{ member.services|default:member.skills|default:'Not yet published' }}</div>
+          </div>
+        </div>
+        <div class="col-md-6">
+          <div class="p-3 rounded border h-100">
+            <div class="small text-muted fw-semibold mb-1">Ideal Customer Profile (ICP)</div>
+            <div>{{ member.ideal_customer_profile|default:'Ask member during 1-to-1 meeting' }}</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-4">
+    <div class="panel mb-3">
+      <h2 class="panel-title">Contact &amp; Service Areas</h2>
+      <p class="small mb-2"><strong>Service Areas:</strong> {{ member.service_areas|default:'Regional / Flexible' }}</p>
+      {% if show_contact %}
+        <p class="small mb-2"><strong>Email:</strong> {{ member.user.email|default:'Not set' }}</p>
+        {% if member.user.profile.phone %}<p class="small mb-2"><strong>Phone:</strong> {{ member.user.profile.phone }}</p>{% endif %}
+        {% if member.user.profile.website %}<p class="small mb-2"><strong>Website:</strong> <a href="{{ member.user.profile.website }}" target="_blank" rel="noopener noreferrer">{{ member.user.profile.website }}</a></p>{% endif %}
+      {% else %}
+        <p class="small text-muted mb-2">Direct contact details are hidden by this member's privacy preferences.</p>
+      {% endif %}
+
+      {% if approved_links %}
+        <h6 class="mt-3">Approved Business Links</h6>
+        <ul class="list-unstyled small mb-0">
+          {% for url in approved_links %}
+            <li class="mb-1"><a href="{{ url }}" target="_blank" rel="noopener noreferrer"><i class="bi bi-box-arrow-up-right me-1"></i>{{ url }}</a></li>
+          {% endfor %}
+        </ul>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

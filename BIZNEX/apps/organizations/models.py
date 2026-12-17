@@ -93,6 +93,12 @@ class AuditLog(models.Model):
     actor = models.ForeignKey(User, on_delete=models.SET_NULL, null=True)
     action = models.CharField(max_length=200)
     details = models.TextField(blank=True)
+    model_name = models.CharField(max_length=80, blank=True, default='')
+    object_id = models.CharField(max_length=64, blank=True, default='')
+    previous_value = models.JSONField(default=dict, blank=True)
+    new_value = models.JSONField(default=dict, blank=True)
+    reason = models.CharField(max_length=255, blank=True, default='')
+    source = models.CharField(max_length=20, blank=True, default='web')
     created_at = models.DateTimeField(auto_now_add=True)
 
 
@@ -143,6 +149,12 @@ class MemberTestimonial(models.Model):
     member = models.ForeignKey('members.MemberProfile', on_delete=models.CASCADE, related_name='testimonials')
     author = models.ForeignKey(User, on_delete=models.CASCADE, related_name='written_testimonials')
     content = models.TextField(max_length=1200)
+    consent_given = models.BooleanField(default=True)
+    is_approved = models.BooleanField(default=True)
+    is_public = models.BooleanField(default=True)
+    approved_by = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True, related_name='approved_testimonials',
+    )
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -253,6 +265,8 @@ class ChapterMessage(models.Model):
     body = models.TextField(max_length=5000)
     created_at = models.DateTimeField(auto_now_add=True)
     read_at = models.DateTimeField(blank=True, null=True)
+    deleted_by_sender = models.BooleanField(default=False)
+    deleted_by_recipient = models.BooleanField(default=False)
 
     class Meta:
         ordering = ['-created_at']
@@ -287,3 +301,57 @@ class GroupComment(models.Model):
 
     def __str__(self):
         return f'Comment by {self.author} on post {self.post_id}'
+
+
+class ChapterSettings(models.Model):
+    PALMS_PERIOD_CHOICES = [('weekly', 'Weekly'), ('monthly', 'Monthly')]
+    DATE_FORMAT_CHOICES = [('%d/%m/%Y', 'DD/MM/YYYY'), ('%Y-%m-%d', 'YYYY-MM-DD'), ('%m/%d/%Y', 'MM/DD/YYYY')]
+
+    organization = models.OneToOneField(Organization, on_delete=models.CASCADE, related_name='chapter_settings')
+    region = models.CharField(max_length=60, default='IN-TN')
+    currency_code = models.CharField(max_length=10, default='INR')
+    date_format = models.CharField(max_length=20, choices=DATE_FORMAT_CHOICES, default='%d/%m/%Y')
+    palms_period_type = models.CharField(max_length=20, choices=PALMS_PERIOD_CHOICES, default='monthly')
+    ceu_credit_multiplier = models.DecimalField(max_digits=5, decimal_places=2, default=1)
+    ageing_referral_days = models.PositiveIntegerField(default=14)
+    allow_cross_chapter_referrals = models.BooleanField(default=True)
+    require_tyfcb_approval = models.BooleanField(default=True)
+    require_ceu_approval = models.BooleanField(default=True)
+    require_testimonial_approval = models.BooleanField(default=False)
+    hide_tyfcb_amounts_from_peers = models.BooleanField(default=False)
+    notification_templates = models.JSONField(default=dict, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f'Settings — {self.organization.name}'
+
+
+class PalmsReportLock(models.Model):
+    STATUS_CHOICES = [('draft', 'Draft / Open'), ('finalized', 'Finalized')]
+    organization = models.ForeignKey(Organization, on_delete=models.CASCADE, related_name='palms_locks')
+    period_key = models.CharField(max_length=20)
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='draft')
+    finalized_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='finalized_palms')
+    finalized_at = models.DateTimeField(null=True, blank=True)
+    correction_notes = models.TextField(blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        unique_together = ('organization', 'period_key')
+        ordering = ['-period_key']
+
+    def __str__(self):
+        return f'{self.organization.name} PALMS {self.period_key} ({self.status})'
+
+
+class IdempotencyRecord(models.Model):
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='idempotency_records')
+    key = models.CharField(max_length=100)
+    endpoint = models.CharField(max_length=150)
+    status_code = models.PositiveIntegerField(default=201)
+    response_payload = models.JSONField(default=dict, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = ('user', 'key', 'endpoint')
+        indexes = [models.Index(fields=['user', 'endpoint', 'key'])]

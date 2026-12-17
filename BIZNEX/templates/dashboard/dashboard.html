@@ -487,6 +487,35 @@
     </div>
   </div>
 
+  <!-- Member Onboarding Journey (F16) & Weekly Coach (F05) Summary -->
+  {% if onboarding and not onboarding.dismissed and onboarding.percentage < 100 %}
+    <section class="dash-card p-4" aria-labelledby="onboardingHeading">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <div>
+          <span class="dashboard-eyebrow">F16 Member Onboarding Journey</span>
+          <h2 id="onboardingHeading" class="h5 fw-bold mb-0">{{ onboarding.completed_count }} of {{ onboarding.total_count }} Onboarding Steps Completed ({{ onboarding.percentage }}%)</h2>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+          <a href="{% url 'weekly_coach' %}" class="btn btn-sm btn-light"><i class="bi bi-lightning-charge me-1"></i>Weekly Coach</a>
+          <form method="post" action="{% url 'dismiss_onboarding' %}">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-sm btn-light">Dismiss</button>
+          </form>
+        </div>
+      </div>
+      <div class="row g-2">
+        {% for step in onboarding.steps %}
+          <div class="col-12 col-md-6 col-xl-4">
+            <a href="{{ step.url }}" class="d-flex align-items-center gap-2 p-2 rounded border text-decoration-none {% if step.done %}opacity-75{% endif %}">
+              <i class="bi {% if step.done %}bi-check-circle-fill text-success{% else %}bi-circle text-muted{% endif %}"></i>
+              <span class="small fw-semibold text-body">{{ step.label }}</span>
+            </a>
+          </div>
+        {% endfor %}
+      </div>
+    </section>
+  {% endif %}
+
   <!-- Recent Referrals, Recent Activity & AI Recommendation Summary -->
   <div class="row g-3">
     <div class="col-12 col-lg-6">

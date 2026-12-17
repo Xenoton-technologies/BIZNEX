@@ -1,5 +1,22 @@
 {% extends 'base.html' %}
+{% block title %}{% if editing %}Edit Visitor{% else %}Add Visitor{% endif %} | {{ brand.title }}{% endblock %}
+{% block nav_events %}active{% endblock %}
 {% block content %}
-<div class="page-heading"><div><span class="dashboard-eyebrow">Visitor management</span><h1>{% if editing %}Edit visitor{% else %}Add visitor{% endif %}</h1><p>{{ event.title }} · {{ event.organization.name }}</p></div></div>
-<form method="post" class="premium-form panel"><div class="premium-form-grid">{% csrf_token %}{{ form.as_p }}</div><div class="premium-form-actions"><button class="btn btn-primary" type="submit">Save visitor</button><a class="btn btn-light" href="{% url 'visitor_list' %}">Cancel</a></div></form>
+<div class="page-heading">
+  <div>
+    <span class="dashboard-eyebrow">Visitor management</span>
+    <h1>{% if editing %}Edit visitor{% else %}Add visitor{% endif %}</h1>
+    <p>{{ event.title }} · {{ event.organization.name }}</p>
+  </div>
+</div>
+<form method="post" class="premium-form panel" novalidate>
+  {% csrf_token %}
+  <div class="premium-form-grid">
+    {% include 'components/common/form_grid_fields.html' %}
+  </div>
+  <div class="premium-form-actions">
+    <button class="btn btn-primary" type="submit">Save visitor</button>
+    <a class="btn btn-light" href="{% url 'visitor_list' %}">Cancel</a>
+  </div>
+</form>
 {% endblock %}

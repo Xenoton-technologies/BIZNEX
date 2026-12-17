@@ -12,7 +12,7 @@
 <div class="row g-4">
   <div class="col-lg-5">
     <div class="panel">
-      <h2 class="panel-title">Add Availability Slot</h2>
+      <h2 class="panel-title">{% if editing_slot %}Edit Availability Slot{% else %}Add Availability Slot{% endif %}</h2>
       {% if has_profile %}
         <form method="post" class="premium-form">
           {% csrf_token %}
@@ -23,7 +23,12 @@
               {% if field.errors %}<div class="invalid-feedback d-block">{{ field.errors|striptags }}</div>{% endif %}
             </div>
           {% endfor %}
-          <button type="submit" class="btn btn-primary w-100">Save Availability</button>
+          <div class="d-flex gap-2">
+            <button type="submit" class="btn btn-primary w-100">{% if editing_slot %}Update Availability{% else %}Save Availability{% endif %}</button>
+            {% if editing_slot %}
+              <a href="{% url 'member_availability' %}" class="btn btn-light">Cancel</a>
+            {% endif %}
+          </div>
         </form>
       {% else %}
         {% include 'components/common/empty_state.html' with icon='bi-person-plus' title='Member profile needed' message='Create a member profile first to publish meeting availability.' action_url='/members/add/' action_label='Create Member Profile' %}
@@ -36,7 +41,7 @@
       {% if slots %}
         <div class="table-responsive">
           <table class="table align-middle">
-            <thead><tr><th>Chapter</th><th>Date</th><th>Window</th><th>Status</th><th>Notes</th></tr></thead>
+            <thead><tr><th>Chapter</th><th>Date</th><th>Window</th><th>Status</th><th>Notes</th><th>Actions</th></tr></thead>
             <tbody>
               {% for s in slots %}
                 <tr>
@@ -45,6 +50,15 @@
                   <td>{{ s.start_time|time:"H:i" }} – {{ s.end_time|time:"H:i" }}</td>
                   <td>{% include 'components/common/badge.html' with label=s.get_status_display tone='green' %}</td>
                   <td class="small text-muted">{{ s.notes|default:'—' }}</td>
+                  <td>
+                    <div class="d-flex gap-1">
+                      <a href="{% url 'availability_edit' s.pk %}" class="btn btn-sm btn-light">Edit</a>
+                      <form method="post" action="{% url 'availability_delete' s.pk %}" onsubmit="return confirm('Remove this slot?');">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-sm btn-light text-danger">Delete</button>
+                      </form>
+                    </div>
+                  </td>
                 </tr>
               {% endfor %}
             </tbody>

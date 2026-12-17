@@ -35,12 +35,30 @@
 </section>
 {% include 'organizations/_pagination.html' %}
 
-{% if can_create_group %}<div class="modal fade" id="addGroupModal" tabindex="-1" aria-labelledby="addGroupModalTitle" aria-hidden="true"><div class="modal-dialog modal-dialog-centered modal-lg"><div class="modal-content groups-modal-content"><div class="modal-header"><div><span class="dashboard-eyebrow">Chapter community</span><h2 class="modal-title" id="addGroupModalTitle">Create a group</h2></div><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div><form method="post" enctype="multipart/form-data" novalidate>{% csrf_token %}<div class="modal-body"><p class="text-muted">Give your chapter a new place to connect and collaborate.</p><div class="row g-3">{% for field in form %}<div class="{% if field.name == 'description' or field.name == 'members' %}col-12{% else %}col-md-6{% endif %}"><label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}{% for error in field.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}</div>{% endfor %}</div>{% for error in form.non_field_errors %}<div class="alert alert-danger mt-3">{{ error }}</div>{% endfor %}</div><div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button><button type="submit" class="groups-add-button"><i class="bi bi-plus-lg"></i>Create Group</button></div></form></div></div></div>{% if form.errors %}<script>document.addEventListener('DOMContentLoaded',function(){var modalElement=document.getElementById('addGroupModal');if(modalElement&&window.bootstrap)bootstrap.Modal.getOrCreateInstance(modalElement).show();});</script>{% endif %}{% endif %}
+{% if can_create_group %}<div class="modal fade" id="addGroupModal" tabindex="-1" aria-labelledby="addGroupModalTitle" aria-hidden="true"><div class="modal-dialog modal-dialog-centered modal-lg"><div class="modal-content groups-modal-content"><div class="modal-header"><div><span class="dashboard-eyebrow">Chapter community</span><h2 class="modal-title" id="addGroupModalTitle">Create a group</h2></div><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div><form method="post" enctype="multipart/form-data" class="premium-form" novalidate>{% csrf_token %}<div class="modal-body"><p class="text-muted">Give your chapter a new place to connect and collaborate.</p><div class="row g-3">{% for field in form %}<div class="{% if field.name == 'description' or field.name == 'members' %}col-12{% else %}col-md-6{% endif %}"><label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}{% for error in field.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}</div>{% endfor %}</div>{% for error in form.non_field_errors %}<div class="alert alert-danger mt-3">{{ error }}</div>{% endfor %}</div><div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button><button type="submit" class="groups-add-button"><i class="bi bi-plus-lg"></i>Create Group</button></div></form></div></div></div>{% if form.errors %}<script>document.addEventListener('DOMContentLoaded',function(){var modalElement=document.getElementById('addGroupModal');if(modalElement&&window.bootstrap)bootstrap.Modal.getOrCreateInstance(modalElement).show();});</script>{% endif %}{% endif %}
 {% endblock %}
 {% block scripts %}{{ block.super }}<script>
 document.addEventListener('DOMContentLoaded',function(){
   var toggle=document.getElementById('groupsFilterToggle');
   var panel=document.getElementById('groupsFilterPanel');
-  if(toggle&&panel){toggle.addEventListener('click',function(){var opened=panel.classList.toggle('is-open');toggle.setAttribute('aria-expanded',opened?'true':'false');});}
+  if(toggle&&panel){
+    toggle.addEventListener('click',function(e){
+      e.stopPropagation();
+      var opened=panel.classList.toggle('is-open');
+      toggle.setAttribute('aria-expanded',opened?'true':'false');
+    });
+    document.addEventListener('click',function(e){
+      if(!panel.contains(e.target)&&e.target!==toggle){
+        panel.classList.remove('is-open');
+        toggle.setAttribute('aria-expanded','false');
+      }
+    });
+    document.addEventListener('keydown',function(e){
+      if(e.key==='Escape'&&panel.classList.contains('is-open')){
+        panel.classList.remove('is-open');
+        toggle.setAttribute('aria-expanded','false');
+      }
+    });
+  }
 });
 </script>{% endblock %}

@@ -22,6 +22,7 @@ class UserProfile(models.Model):
     role = models.CharField(max_length=30, choices=ROLE_CHOICES, default='visitor')
     phone = models.CharField(max_length=30, blank=True)
     city = models.CharField(max_length=100, blank=True)
+    website = models.URLField(blank=True)
     avatar = models.ImageField(upload_to='avatars/', blank=True, null=True)
     share_contact = models.BooleanField(default=True)
     bio = models.TextField(blank=True)
@@ -42,6 +43,15 @@ class UserProfile(models.Model):
         ],
         default='ocean',
     )
+    language = models.CharField(
+        max_length=10,
+        choices=[('en', 'English'), ('ta', 'Tamil')],
+        default='en',
+    )
+    notify_in_app = models.BooleanField(default=True)
+    notify_email = models.BooleanField(default=True)
+    notify_push = models.BooleanField(default=False)
+    onboarding_dismissed = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

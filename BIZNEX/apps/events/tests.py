@@ -129,3 +129,40 @@ class PublicVisitorRegistrationTests(TestCase):
         self.assertIsNotNone(visitor.converted_lead_id)
         self.assertEqual(visitor.follow_up_status, 'closed')
         self.assertTrue(Lead.objects.filter(pk=visitor.converted_lead_id, organization=self.organization).exists())
+
+        # F04 Visitor pipeline view, stage transition, internal duplicate guard, event edit & delete
+        pipeline_resp = self.client.get(reverse('visitor_pipeline'))
+        self.assertEqual(pipeline_resp.status_code, 200)
+        self.assertContains(pipeline_resp, 'Repeat Guest')
+
+        stage_resp = self.client.post(reverse('visitor_stage_update', args=[visitor.pk]), {
+            'stage': 'second_visit',
+            'follow_up_notes': 'Confirmed second visit next Friday.',
+        })
+        self.assertEqual(stage_resp.status_code, 302)
+        visitor.refresh_from_db()
+        self.assertEqual(visitor.stage, 'second_visit')
+        self.assertTrue(visitor.attended)
+
+        dup_internal = self.client.post(reverse('event_detail', args=[self.public_event.pk]), {
+            'name': 'Repeat Duplicate',
+            'email': 'repeat@example.test',
+            'phone': '5559999',
+        }, follow=True)
+        self.assertEqual(Visitor.objects.filter(event=self.public_event, email__iexact='repeat@example.test').count(), 1)
+        self.assertContains(dup_internal, 'already registered')
+
+        edit_event = self.client.post(reverse('event_edit', args=[self.public_event.pk]), {
+            'organization': self.organization.pk,
+            'title': 'Updated Chapter Summit',
+            'date': self.public_event.date.isoformat(),
+            'time': '10:30',
+            'location': 'Main Hall',
+            'is_public': 'on',
+        })
+        self.assertEqual(edit_event.status_code, 302)
+        self.public_event.refresh_from_db()
+        self.assertEqual(self.public_event.title, 'Updated Chapter Summit')
+
+        self.assertEqual(self.client.post(reverse('visitor_delete', args=[visitor.pk])).status_code, 302)
+        self.assertFalse(Visitor.objects.filter(pk=visitor.pk).exists())

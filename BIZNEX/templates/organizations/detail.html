@@ -9,8 +9,15 @@
   </div>
   {% if can_manage %}
     <div class="d-flex flex-wrap gap-2">
+      <a class="btn btn-light" href="{% url 'admin_config_console' %}?organization={{ organization.pk }}"><i class="bi bi-sliders me-1"></i>Chapter Rules</a>
       <a class="btn btn-light" href="{% url 'audit_log_list' %}"><i class="bi bi-shield-check me-1"></i>Audit Logs</a>
       <a class="btn btn-primary" href="{% url 'organization_edit' organization.pk %}"><i class="bi bi-pencil-square me-1"></i>Edit Chapter</a>
+      {% if organization.is_active %}
+        <form method="post" action="{% url 'organization_archive' organization.pk %}" onsubmit="return confirm('Archive this chapter?');">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-light text-danger"><i class="bi bi-archive me-1"></i>Archive</button>
+        </form>
+      {% endif %}
     </div>
   {% endif %}
 </div>
@@ -21,6 +28,8 @@
       <p>{{ organization.description|default:'No description provided.' }}</p>
       <div class="d-flex flex-wrap gap-2 mt-3">
         <a href="{% url 'chapter_overview' %}?organization={{ organization.pk }}" class="btn btn-sm btn-primary">Chapter Operations</a>
+        <a href="{% url 'palms_report' %}?organization={{ organization.pk }}" class="btn btn-sm btn-light">PALMS Report</a>
+        <a href="{% url 'chapter_health' %}?organization={{ organization.pk }}" class="btn btn-sm btn-light">Chapter Health</a>
         <a href="{% url 'chapter_report' %}?organization={{ organization.pk }}" class="btn btn-sm btn-light">Chapter Report</a>
       </div>
     </div>

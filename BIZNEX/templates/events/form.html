@@ -1,1 +1,22 @@
-{% extends 'base.html' %}{% block nav_events %}active{% endblock %}{% block content %}<div class="page-heading"><div><span class="dashboard-eyebrow">Community event</span><h1>Create event</h1><p>Add an event to the authorized organization calendar.</p></div></div><form method="post" class="premium-form panel"><div class="premium-form-grid">{% csrf_token %}{{ form.as_p }}</div><div class="premium-form-actions"><button class="btn btn-primary" type="submit">Save event</button><a class="btn btn-light" href="{% url 'event_list' %}">Cancel</a></div></form>{% endblock %}
+{% extends 'base.html' %}
+{% block title %}{% if editing %}Edit Event{% else %}Create Event{% endif %} | {{ brand.title }}{% endblock %}
+{% block nav_events %}active{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div>
+    <span class="dashboard-eyebrow">Community event</span>
+    <h1>{% if editing %}Edit event{% else %}Create event{% endif %}</h1>
+    <p>Manage events on the authorized organization calendar.</p>
+  </div>
+</div>
+<form method="post" class="premium-form panel" novalidate>
+  {% csrf_token %}
+  <div class="premium-form-grid">
+    {% include 'components/common/form_grid_fields.html' %}
+  </div>
+  <div class="premium-form-actions">
+    <button class="btn btn-primary" type="submit">Save event</button>
+    <a class="btn btn-light" href="{% url 'event_list' %}">Cancel</a>
+  </div>
+</form>
+{% endblock %}

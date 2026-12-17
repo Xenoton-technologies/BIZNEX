@@ -1,0 +1,78 @@
+{% extends 'base.html' %}
+{% block title %}Weekly Personal Action Coach | {{ brand.title }}{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div>
+    <span class="dashboard-eyebrow">F05 Weekly Personal Action Coach</span>
+    <h1>Weekly Networking Rhythm</h1>
+    <p>Activity since {{ coach.week_start|date:"M d, Y" }} across your authorized chapters.</p>
+  </div>
+  <a class="btn btn-primary" href="{% url 'dashboard' %}"><i class="bi bi-speedometer2 me-1"></i>Back to Dashboard</a>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-6 col-xl-3">
+    <div class="panel">
+      <div class="small text-muted">Referrals Given (7d)</div>
+      <div class="fs-2 fw-bold">{{ coach.completed.referrals_given }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-xl-3">
+    <div class="panel">
+      <div class="small text-muted">1-to-1 Meetings (7d)</div>
+      <div class="fs-2 fw-bold">{{ coach.completed.one_to_ones }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-xl-3">
+    <div class="panel">
+      <div class="small text-muted">CEUs Logged (7d)</div>
+      <div class="fs-2 fw-bold">{{ coach.completed.ceus_logged }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-xl-3">
+    <div class="panel">
+      <div class="small text-muted">Visitors Invited (7d)</div>
+      <div class="fs-2 fw-bold">{{ coach.completed.visitors_invited }}</div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-6">
+    <div class="panel h-100">
+      <h2 class="panel-title">Recommended Next Steps</h2>
+      {% for step in coach.next_steps %}
+        <div class="d-flex justify-content-between align-items-center gap-2 border-bottom py-2">
+          <span>{{ step.title }}</span>
+          <a href="{{ step.url }}" class="btn btn-sm btn-primary text-nowrap">{{ step.cta }}</a>
+        </div>
+      {% empty %}
+        {% include 'components/common/empty_state.html' with icon='bi-award' title='Strong weekly momentum!' message='All key weekly networking actions are covered.' %}
+      {% endfor %}
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="panel h-100">
+      <div class="panel-heading-row">
+        <h2 class="panel-title mb-0">Overdue &amp; Upcoming Tasks</h2>
+        <a href="{% url 'task_list' %}" class="network-text-link">Manage Tasks</a>
+      </div>
+      {% for t in coach.overdue_tasks %}
+        <div class="border-bottom py-2 small d-flex justify-content-between">
+          <div><strong class="text-danger">{{ t.title }}</strong><div class="text-muted">Overdue since {{ t.due_at|date:"M d, H:i" }}</div></div>
+          <a href="{% url 'task_list' %}" class="btn btn-sm btn-light">Open</a>
+        </div>
+      {% endfor %}
+      {% for t in coach.upcoming_tasks %}
+        <div class="border-bottom py-2 small d-flex justify-content-between">
+          <div><strong>{{ t.title }}</strong><div class="text-muted">Due {{ t.due_at|date:"M d, H:i" }}</div></div>
+          <a href="{% url 'task_list' %}" class="btn btn-sm btn-light">Open</a>
+        </div>
+      {% endfor %}
+      {% if not coach.overdue_tasks and not coach.upcoming_tasks %}
+        <p class="small text-muted mb-0">No pending follow-up tasks scheduled.</p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

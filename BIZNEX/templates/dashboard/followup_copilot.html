@@ -1,0 +1,62 @@
+{% extends 'base.html' %}
+{% block title %}Referral Follow-up Copilot | {{ brand.title }}{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div>
+    <span class="dashboard-eyebrow">F03 Referral Follow-up Copilot</span>
+    <h1>Pending &amp; Ageing Referral Follow-ups</h1>
+    <p>Review editable follow-up message drafts and log next outreach dates before confirming updates.</p>
+  </div>
+  <a class="btn btn-light" href="{% url 'referral_list' %}"><i class="bi bi-arrow-left me-1"></i>All Referrals</a>
+</div>
+
+<div class="row g-3">
+  {% for item in suggestions %}
+    <div class="col-lg-6">
+      <article class="panel h-100">
+        <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+          <div>
+            <h2 class="panel-title mb-0">
+              <a href="{% url 'referral_detail' item.referral.pk %}">{{ item.referral.title }}</a>
+            </h2>
+            <div class="small text-muted">{{ item.role }} · Partner: {{ item.other_name }} · {{ item.referral.organization.name }}</div>
+          </div>
+          <div class="d-flex gap-1">
+            {% if item.is_ageing %}
+              {% include 'components/common/badge.html' with label='Ageing' tone='danger' %}
+            {% elif item.is_overdue %}
+              {% include 'components/common/badge.html' with label='Due Today' tone='warning' %}
+            {% else %}
+              {% include 'components/common/badge.html' with label=item.referral.get_status_display tone='green' %}
+            {% endif %}
+          </div>
+        </div>
+
+        <p class="small text-muted mb-2">Last updated {{ item.age_days }} day{{ item.age_days|pluralize }} ago · Recommended: {{ item.next_step }}</p>
+
+        <form method="post" action="{% url 'referral_followup' item.referral.pk %}">
+          {% csrf_token %}
+          <input type="hidden" name="next" value="copilot">
+          <label class="form-label small" for="draft_{{ item.referral.pk }}">Editable Follow-up Draft</label>
+          <textarea class="form-control mb-2" id="draft_{{ item.referral.pk }}" name="note" rows="3">{{ item.draft_message }}</textarea>
+          <div class="row g-2 align-items-end">
+            <div class="col-sm-6">
+              <label class="form-label small" for="date_{{ item.referral.pk }}">Next Follow-up Date</label>
+              <input type="date" class="form-control" id="date_{{ item.referral.pk }}" name="follow_up_date" value="{{ item.suggested_follow_up_date }}">
+            </div>
+            <div class="col-sm-6 d-flex gap-1">
+              <button type="submit" class="btn btn-primary w-100">Confirm &amp; Log Follow-up</button>
+            </div>
+          </div>
+        </form>
+      </article>
+    </div>
+  {% empty %}
+    <div class="col-12">
+      <div class="panel">
+        {% include 'components/common/empty_state.html' with icon='bi-check2-circle' title='All referrals are up to date' message='You have no open or ageing referrals waiting for follow-up.' action_url='/referrals/' action_label='View Referrals' %}
+      </div>
+    </div>
+  {% endfor %}
+</div>
+{% endblock %}

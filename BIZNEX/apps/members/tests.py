@@ -135,3 +135,51 @@ class MemberEditFlowTests(TestCase):
         credit.refresh_from_db()
         self.assertEqual(credit.status, 'approved')
         self.assertEqual(credit.credits, Decimal('2.50'))
+
+        # Availability edit + delete + Member Showcase F10 + soft deactivate
+        slot = MemberAvailability.objects.get(member=member)
+        self.client.force_login(self.member_user)
+        self.assertEqual(
+            self.client.post(reverse('availability_edit', args=[slot.pk]), {
+                'member': member.pk,
+                'date': date.today().isoformat(),
+                'start_time': '14:00',
+                'end_time': '15:00',
+                'status': 'busy',
+                'timezone': 'Asia/Kolkata',
+                'notes': 'Client call',
+            }).status_code,
+            302,
+        )
+        slot.refresh_from_db()
+        self.assertEqual(slot.status, 'busy')
+
+        member.is_public_showcase = True
+        member.ideal_customer_profile = 'Mid-size SaaS companies'
+        member.save(update_fields=['is_public_showcase', 'ideal_customer_profile'])
+        showcase_resp = self.client.get(reverse('member_showcase', args=[member.pk]))
+        self.assertEqual(showcase_resp.status_code, 200)
+        self.assertContains(showcase_resp, 'Mid-size SaaS companies')
+
+        self.assertEqual(self.client.post(reverse('availability_delete', args=[slot.pk])).status_code, 302)
+        self.assertFalse(MemberAvailability.objects.filter(pk=slot.pk).exists())
+
+        # CEU return with reason + Member soft deactivation
+        ceu2 = LearningCredit.objects.create(
+            organization=self.organization,
+            member=member,
+            title='Podcast Summary',
+            credits=Decimal('1.00'),
+            activity_date=date.today(),
+        )
+        self.client.force_login(self.admin)
+        self.assertEqual(
+            self.client.post(reverse('learning_credit_review', args=[ceu2.pk, 'return']), {'reason': 'Add date confirmation'}).status_code,
+            302,
+        )
+        ceu2.refresh_from_db()
+        self.assertEqual(ceu2.status, 'returned')
+
+        self.assertEqual(self.client.post(reverse('member_delete', args=[member.pk])).status_code, 302)
+        member.refresh_from_db()
+        self.assertEqual(member.status, 'inactive')

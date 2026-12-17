@@ -6,21 +6,33 @@
     <div>
       <span class="dashboard-eyebrow">Account settings</span>
       <h1>My profile</h1>
-      <p>Update your personal details, privacy, and appearance.</p>
+      <p>Update your personal details, photo, notification channels, language, and appearance.</p>
     </div>
     <div class="d-flex flex-wrap gap-2">
       <a class="btn btn-light" href="{% url 'member_availability' %}"><i class="bi bi-calendar-check me-1" aria-hidden="true"></i>My availability</a>
       <a class="btn btn-outline-secondary" href="{% url 'password_change' %}"><i class="bi bi-shield-lock me-1" aria-hidden="true"></i>Change password</a>
     </div>
   </div>
-  <form method="post" class="panel profile-edit-card" id="profileForm">
+  <form method="post" enctype="multipart/form-data" class="panel profile-edit-card" id="profileForm" data-validate-profile>
     {% csrf_token %}
     <section class="profile-edit-section" aria-labelledby="personalDetailsHeading">
       <div class="profile-section-heading">
         <span class="profile-section-icon"><i class="bi bi-person-vcard" aria-hidden="true"></i></span>
         <div>
-          <h2 id="personalDetailsHeading">Personal details</h2>
+          <h2 id="personalDetailsHeading">Personal details &amp; photo</h2>
           <p>Manage how you are identified across {{ brand.name }}.</p>
+        </div>
+      </div>
+      <div class="d-flex flex-wrap align-items-center gap-3 mb-3">
+        {% if profile.avatar %}
+          <img id="avatarPreview" src="{{ profile.avatar.url }}" alt="{{ user.get_full_name|default:user.username }}" class="rounded-circle object-fit-cover border" style="width:64px;height:64px;">
+        {% else %}
+          <span id="avatarFallback" class="avatar" style="width:64px;height:64px;font-size:22px;">{{ user.first_name|first|default:user.username|first|upper }}</span>
+        {% endif %}
+        <div class="flex-grow-1">
+          <label class="tw-label" for="avatar">Profile photo (JPEG, PNG or WebP · max 2 MB)</label>
+          <input class="form-control form-control-sm" id="avatar" name="avatar" type="file" accept="image/jpeg,image/png,image/webp" data-avatar-input>
+          {% if profile_errors.avatar %}<p class="tw-error">{{ profile_errors.avatar }}</p>{% endif %}
         </div>
       </div>
       <div class="profile-fields-grid">
@@ -47,6 +59,11 @@
           <label class="tw-label" for="city">City</label>
           <input class="tw-input" id="city" name="city" value="{{ profile.city }}" autocomplete="address-level2">
         </div>
+        <div class="profile-field">
+          <label class="tw-label" for="website">Website</label>
+          <input class="tw-input" id="website" name="website" type="url" value="{{ submitted_website|default:profile.website }}" placeholder="https://example.com" autocomplete="url">
+          {% if profile_errors.website %}<p class="tw-error">{{ profile_errors.website }}</p>{% endif %}
+        </div>
         <div class="profile-field profile-field-wide">
           <label class="tw-label" for="bio">Bio</label>
           <textarea class="tw-input" id="bio" name="bio" rows="4">{{ profile.bio }}</textarea>
@@ -58,25 +75,48 @@
       <div class="profile-section-heading">
         <span class="profile-section-icon"><i class="bi bi-shield-lock" aria-hidden="true"></i></span>
         <div>
-          <h2 id="privacyHeading">Contact privacy</h2>
-          <p>Choose whether network members can see your contact details.</p>
+          <h2 id="privacyHeading">Contact privacy &amp; notification preferences</h2>
+          <p>Control directory visibility and which notification channels you enable.</p>
         </div>
       </div>
-      <label class="profile-share-toggle">
-        <input type="checkbox" name="share_contact" {% if profile.share_contact %}checked{% endif %}>
-        <span>
-          <strong>Share contact details with network members</strong>
-          <small>Your email and phone will be visible on your member profile.</small>
-        </span>
-      </label>
+      <div class="d-grid gap-2">
+        <label class="profile-share-toggle">
+          <input type="checkbox" name="share_contact" {% if profile.share_contact %}checked{% endif %}>
+          <span>
+            <strong>Share contact details with network members</strong>
+            <small>Your email and phone will be visible on your member profile.</small>
+          </span>
+        </label>
+        <label class="profile-share-toggle">
+          <input type="checkbox" name="notify_in_app" {% if profile.notify_in_app %}checked{% endif %}>
+          <span>
+            <strong>In-app notifications</strong>
+            <small>Show referral, visitor, task, and meeting updates in your {{ brand.name }} inbox.</small>
+          </span>
+        </label>
+        <label class="profile-share-toggle">
+          <input type="checkbox" name="notify_email" {% if profile.notify_email %}checked{% endif %}>
+          <span>
+            <strong>Email notifications</strong>
+            <small>Receive email alerts when an SMTP mail provider is configured.</small>
+          </span>
+        </label>
+        <label class="profile-share-toggle">
+          <input type="checkbox" name="notify_push" {% if profile.notify_push %}checked{% endif %}>
+          <span>
+            <strong>Mobile push alerts</strong>
+            <small>Allow push alerts for future Flutter client sessions when enabled.</small>
+          </span>
+        </label>
+      </div>
     </section>
 
     <section class="profile-edit-section" aria-labelledby="appearanceHeading">
       <div class="profile-section-heading">
         <span class="profile-section-icon"><i class="bi bi-palette" aria-hidden="true"></i></span>
         <div>
-          <h2 id="appearanceHeading">Appearance</h2>
-          <p>Choose how {{ brand.name }} looks for your account.</p>
+          <h2 id="appearanceHeading">Appearance &amp; language</h2>
+          <p>Choose your theme, accent palette, and interface language.</p>
         </div>
       </div>
       <div class="profile-fields-grid">
@@ -101,6 +141,14 @@
           </select>
           {% if profile_errors.accent %}<p class="tw-error">{{ profile_errors.accent }}</p>{% endif %}
         </div>
+        <div class="profile-field">
+          <label class="tw-label" for="language">{{ t.language_label }}</label>
+          <select class="tw-input" id="language" name="language">
+            <option value="en" {% if profile.language == 'en' %}selected{% endif %}>English</option>
+            <option value="ta" {% if profile.language == 'ta' %}selected{% endif %}>தமிழ் (Tamil)</option>
+          </select>
+          {% if profile_errors.language %}<p class="tw-error">{{ profile_errors.language }}</p>{% endif %}
+        </div>
       </div>
     </section>
 
@@ -110,29 +158,4 @@
     </div>
   </form>
 </div>
-<script>
-document.getElementById('profileForm').addEventListener('submit',function(event){
-  const required=['first_name','last_name','email'];
-  const missing=required.filter(id=>!document.getElementById(id).value.trim());
-  if(missing.length){
-    event.preventDefault();
-    const labels={first_name:'First name is required.',last_name:'Last name is required.',email:'Email address is required.'};
-    required.forEach(id=>{
-      const field=document.getElementById(id);
-      const old=field.parentElement.querySelector('.profile-field-error');
-      if(old) old.remove();
-      field.classList.remove('border-red-500');
-    });
-    missing.forEach(id=>{
-      const field=document.getElementById(id);
-      field.classList.add('border-red-500');
-      const error=document.createElement('p');
-      error.className='tw-error profile-field-error';
-      error.textContent=labels[id];
-      field.parentElement.appendChild(error);
-      if(id===missing[0]) field.focus();
-    });
-  }
-});
-</script>
 {% endblock %}

@@ -1,0 +1,60 @@
+{% extends 'base.html' %}
+{% block title %}Chapter Health Dashboard | {{ brand.title }}{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div>
+    <span class="dashboard-eyebrow">F07 Transparent Chapter Health</span>
+    <h1>Chapter Health{% if organization %} — {{ organization.name }}{% endif %}</h1>
+    <p>Live participation, visitor follow-up coverage, ageing alerts, approval queues, and attendance metrics.</p>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    {% if organization %}
+      <a class="btn btn-light" href="{% url 'palms_report' %}?organization={{ organization.pk }}"><i class="bi bi-table me-1"></i>PALMS Report</a>
+      <a class="btn btn-primary" href="{% url 'advanced_analytics' %}?organization={{ organization.pk }}"><i class="bi bi-graph-up me-1"></i>Advanced Analytics</a>
+    {% endif %}
+  </div>
+</div>
+
+<form class="panel mb-3" method="get">
+  <div class="row g-2 align-items-end">
+    <div class="col-md-6">
+      <label class="form-label small" for="healthOrg">Chapter</label>
+      <select class="form-select" id="healthOrg" name="organization" onchange="this.form.submit()">
+        {% for o in organizations %}
+          <option value="{{ o.pk }}" {% if organization.pk == o.pk %}selected{% endif %}>{{ o.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+  </div>
+</form>
+
+{% if health %}
+  <div class="row g-3">
+    {% for item in health.indicators %}
+      <div class="col-md-6 col-xl-4">
+        <div class="panel h-100">
+          <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+            <h2 class="panel-title mb-0">{{ item.label }}</h2>
+            {% if item.tone == 'danger' %}
+              {% include 'components/common/badge.html' with label='Attention' tone='danger' %}
+            {% elif item.tone == 'warning' %}
+              {% include 'components/common/badge.html' with label='Monitor' tone='warning' %}
+            {% else %}
+              {% include 'components/common/badge.html' with label='Healthy' tone='green' %}
+            {% endif %}
+          </div>
+          <div class="fs-2 fw-bold my-2">{{ item.value }}</div>
+          <p class="small mb-2">{{ item.detail }}</p>
+          <div class="small text-muted border-top pt-2">
+            <strong>Rule:</strong> {{ item.formula }}
+          </div>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+{% else %}
+  <div class="panel">
+    {% include 'components/common/empty_state.html' with icon='bi-heart-pulse' title='No chapter data available' message='Create or join an organization to view Chapter Health metrics.' %}
+  </div>
+{% endif %}
+{% endblock %}

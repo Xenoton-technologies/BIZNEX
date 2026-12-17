@@ -17,8 +17,15 @@
         {% csrf_token %}
         {% for field in form %}
           <div class="mb-3">
-            <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
-            {{ field }}
+            {% if field.field.widget.input_type == 'checkbox' %}
+              <div class="form-check">
+                {{ field }}
+                <label class="form-check-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+              </div>
+            {% else %}
+              <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+              {{ field }}
+            {% endif %}
             {% if field.errors %}<div class="invalid-feedback d-block">{{ field.errors|striptags }}</div>{% endif %}
           </div>
         {% endfor %}
@@ -36,6 +43,7 @@
               <th>Date</th>
               <th>Chapter</th>
               <th>Beneficiary</th>
+              <th>Type</th>
               <th>Amount</th>
               <th>Status</th>
               <th>Actions</th>
@@ -47,13 +55,33 @@
                 <td>{{ r.closed_date|date:"M d, Y" }}</td>
                 <td>{{ r.organization.name }}</td>
                 <td>{{ r.beneficiary.get_full_name|default:r.beneficiary.username }}</td>
-                <td><strong>{{ r.currency }} {{ r.amount }}</strong></td>
-                <td>{% include 'components/common/badge.html' with label=r.get_status_display tone='gold' %}</td>
+                <td class="small">{{ r.get_business_type_display }} · {{ r.get_classification_display }}</td>
                 <td>
-                  {% if r.status == 'pending' and r.organization_id in managed_org_ids %}
-                    <div class="d-flex gap-1">
-                      <form method="post" action="{% url 'closed_business_review' r.pk 'approve' %}">{% csrf_token %}<button type="submit" class="btn btn-sm btn-primary">Approve</button></form>
-                      <form method="post" action="{% url 'closed_business_review' r.pk 'reject' %}">{% csrf_token %}<button type="submit" class="btn btn-sm btn-light">Reject</button></form>
+                  {% if r.is_confidential and r.recorded_by_id != request.user.pk and r.beneficiary_id != request.user.pk and r.organization_id not in managed_org_ids %}
+                    <span class="text-muted small">Confidential</span>
+                  {% else %}
+                    <strong>{{ r.currency }} {{ r.amount }}</strong>
+                  {% endif %}
+                </td>
+                <td>
+                  {% include 'components/common/badge.html' with label=r.get_status_display tone='gold' %}
+                  {% if r.is_finalized %}<div class="small text-muted">Finalized</div>{% endif %}
+                  {% if r.review_reason %}<div class="small text-muted">{{ r.review_reason }}</div>{% endif %}
+                </td>
+                <td>
+                  {% if r.organization_id in managed_org_ids and not r.is_finalized %}
+                    <div class="d-flex flex-wrap gap-1">
+                      {% if r.status != 'approved' %}
+                        <form method="post" action="{% url 'closed_business_review' r.pk 'approve' %}">{% csrf_token %}<button type="submit" class="btn btn-sm btn-primary">Approve</button></form>
+                      {% else %}
+                        <form method="post" action="{% url 'closed_business_review' r.pk 'finalize' %}">{% csrf_token %}<button type="submit" class="btn btn-sm btn-light">Finalize</button></form>
+                      {% endif %}
+                      <form method="post" action="{% url 'closed_business_review' r.pk 'return' %}" class="d-flex gap-1">
+                        {% csrf_token %}
+                        <input type="text" name="reason" class="form-control form-control-sm" placeholder="Reason" aria-label="Return reason" style="max-width: 110px;">
+                        <button type="submit" class="btn btn-sm btn-light">Return</button>
+                      </form>
+                      <form method="post" action="{% url 'closed_business_review' r.pk 'reject' %}">{% csrf_token %}<input type="hidden" name="reason" value="Rejected by chapter admin"><button type="submit" class="btn btn-sm btn-light text-danger">Reject</button></form>
                     </div>
                   {% else %}
                     <span class="small text-muted">—</span>

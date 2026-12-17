@@ -46,18 +46,52 @@
         delete trigger.dataset.confirmBypass;
         return true;
       }
+      var submitter = null;
+      if (trigger.tagName === 'FORM') {
+        submitter = event.target && event.target.closest
+          ? event.target.closest('button[type="submit"], button:not([type]), input[type="submit"]')
+          : null;
+        if (!submitter && event.target !== trigger) return true;
+      }
       var msg = $(trigger).data('confirm');
       if (!msg) return true;
       event.preventDefault();
       openConfirmModal(String(msg), function () {
         if (trigger.tagName === 'A' && trigger.href) {
           window.location.assign(trigger.href);
+        } else if (trigger.tagName === 'FORM') {
+          trigger.dataset.confirmBypass = 'true';
+          if (typeof trigger.requestSubmit === 'function') {
+            trigger.requestSubmit(submitter && trigger.contains(submitter) ? submitter : undefined);
+          } else {
+            trigger.submit();
+          }
         } else if (trigger.form && trigger.type === 'submit') {
           trigger.dataset.confirmBypass = 'true';
           trigger.click();
         } else {
           trigger.dataset.confirmBypass = 'true';
           trigger.click();
+        }
+      });
+      return false;
+    });
+
+    $(document).on('submit', 'form[data-confirm]', function (event) {
+      var form = this;
+      if (form.dataset.confirmBypass === 'true') {
+        delete form.dataset.confirmBypass;
+        return true;
+      }
+      var msg = $(form).data('confirm');
+      if (!msg) return true;
+      event.preventDefault();
+      openConfirmModal(String(msg), function () {
+        form.dataset.confirmBypass = 'true';
+        if (typeof form.requestSubmit === 'function') {
+          form.requestSubmit();
+        } else {
+          form.submit();
         }
       });
       return false;

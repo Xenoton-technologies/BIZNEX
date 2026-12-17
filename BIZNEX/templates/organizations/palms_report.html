@@ -1,0 +1,136 @@
+{% extends 'base.html' %}
+{% block title %}PALMS Report | {{ brand.title }}{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div>
+    <span class="dashboard-eyebrow">Configurable Chapter Reporting</span>
+    <h1>PALMS Report{% if organization %} — {{ organization.name }}{% endif %}</h1>
+    <p>Present, Absent, Late, Medical, Substitute, Referrals, 1-to-1s, Visitors, TYFCB &amp; CEUs.</p>
+  </div>
+  {% if organization %}
+    <div class="d-flex flex-wrap gap-2">
+      <a class="btn btn-light" href="{% url 'palms_export_csv' %}?organization={{ organization.pk }}{% if summary.start_date %}&amp;start_date={{ summary.start_date|date:'Y-m-d' }}{% endif %}{% if summary.end_date %}&amp;end_date={{ summary.end_date|date:'Y-m-d' }}{% endif %}">
+        <i class="bi bi-download me-1"></i>Export CSV
+      </a>
+      <button type="button" class="btn btn-light" onclick="window.print()"><i class="bi bi-printer me-1"></i>Print Report</button>
+      {% if can_manage %}
+        <a class="btn btn-primary" href="{% url 'admin_config_console' %}?organization={{ organization.pk }}"><i class="bi bi-sliders me-1"></i>Rule Settings</a>
+      {% endif %}
+    </div>
+  {% endif %}
+</div>
+
+<form class="panel mb-3" method="get">
+  <div class="row g-2 align-items-end">
+    <div class="col-md-4">
+      <label class="form-label small" for="palmsOrg">Chapter</label>
+      <select class="form-select" id="palmsOrg" name="organization">
+        {% for o in organizations %}
+          <option value="{{ o.pk }}" {% if organization.pk == o.pk %}selected{% endif %}>{{ o.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-3">
+      <label class="form-label small" for="palmsStart">Start Date</label>
+      <input type="date" class="form-control" id="palmsStart" name="start_date" value="{{ summary.start_date|date:'Y-m-d' }}">
+    </div>
+    <div class="col-md-3">
+      <label class="form-label small" for="palmsEnd">End Date</label>
+      <input type="date" class="form-control" id="palmsEnd" name="end_date" value="{{ summary.end_date|date:'Y-m-d' }}">
+    </div>
+    <div class="col-md-2">
+      <button type="submit" class="btn btn-primary w-100">Apply</button>
+    </div>
+  </div>
+</form>
+
+{% if summary %}
+  <div class="row g-3 mb-3">
+    <div class="col-md-8">
+      <div class="panel">
+        <div class="d-flex flex-wrap gap-3 small">
+          <span><strong>Period Rule:</strong> {{ summary.settings.get_palms_period_type_display }}</span>
+          <span><strong>Region:</strong> {{ summary.settings.region }}</span>
+          <span><strong>Currency:</strong> {{ summary.currency_code }}</span>
+          <span><strong>Lock Status:</strong> {% if summary.lock %}{{ summary.lock.get_status_display }}{% else %}Draft / Open{% endif %}</span>
+        </div>
+      </div>
+    </div>
+    {% if can_manage %}
+      <div class="col-md-4">
+        <div class="panel">
+          <form method="post" action="{% url 'palms_finalize' %}" class="d-flex gap-2">
+            {% csrf_token %}
+            <input type="hidden" name="organization" value="{{ organization.pk }}">
+            <input type="hidden" name="period_key" value="{{ summary.period_key }}">
+            {% if summary.lock and summary.lock.status == 'finalized' %}
+              <input type="hidden" name="action" value="reopen">
+              <button type="submit" class="btn btn-light w-100">Reopen Period</button>
+            {% else %}
+              <input type="hidden" name="action" value="finalize">
+              <button type="submit" class="btn btn-primary w-100">Finalize &amp; Lock Period</button>
+            {% endif %}
+          </form>
+        </div>
+      </div>
+    {% endif %}
+  </div>
+
+  <div class="panel table-responsive">
+    <h2 class="panel-title">Member Summary Table ({{ summary.start_date|date:"M d, Y" }} – {{ summary.end_date|date:"M d, Y" }})</h2>
+    <table class="table align-middle">
+      <thead>
+        <tr>
+          <th>Member</th>
+          <th>Business</th>
+          <th>Present</th>
+          <th>Inside Refs</th>
+          <th>Outside Refs</th>
+          <th>Received</th>
+          <th>1-to-1s</th>
+          <th>Visitors</th>
+          <th>TYFCB</th>
+          <th>CEUs</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in summary.rows %}
+          <tr>
+            <td><strong>{{ row.name }}</strong></td>
+            <td class="small">{{ row.business_name|default:'—' }}</td>
+            <td>{{ row.present }}</td>
+            <td>{{ row.referrals_given_inside }}</td>
+            <td>{{ row.referrals_given_outside }}</td>
+            <td>{{ row.referrals_received }}</td>
+            <td>{{ row.one_to_ones }}</td>
+            <td>{{ row.visitors }}</td>
+            <td><strong>{{ row.tyfcb_display }}</strong></td>
+            <td>{{ row.ceus }}</td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="10" class="text-muted">No active members found in this chapter.</td></tr>
+        {% endfor %}
+      </tbody>
+      {% if summary.rows %}
+        <tfoot>
+          <tr class="fw-bold">
+            <td colspan="2">Chapter Totals</td>
+            <td>{{ summary.totals.present }}</td>
+            <td>{{ summary.totals.referrals_given_inside }}</td>
+            <td>{{ summary.totals.referrals_given_outside }}</td>
+            <td>{{ summary.totals.referrals_received }}</td>
+            <td>{{ summary.totals.one_to_ones }}</td>
+            <td>{{ summary.totals.visitors }}</td>
+            <td>{% if summary.hide_peer_amounts %}Restricted{% else %}{{ summary.currency_code }} {{ summary.totals.tyfcb_amount|floatformat:2 }}{% endif %}</td>
+            <td>{{ summary.totals.ceus }}</td>
+          </tr>
+        </tfoot>
+      {% endif %}
+    </table>
+  </div>
+{% else %}
+  <div class="panel">
+    {% include 'components/common/empty_state.html' with icon='bi-table' title='No accessible organization' message='Join or create a chapter to inspect PALMS reporting.' %}
+  </div>
+{% endif %}
+{% endblock %}

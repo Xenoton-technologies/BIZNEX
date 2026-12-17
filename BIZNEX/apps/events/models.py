@@ -30,21 +30,41 @@ class Event(models.Model):
 
 
 class Visitor(models.Model):
+    STAGE_CHOICES = [
+        ('invited', 'Invited'),
+        ('registered', 'Registered'),
+        ('attended', 'Attended'),
+        ('thank_you', 'Thank You Sent'),
+        ('follow_up', 'Follow-up'),
+        ('second_visit', 'Second Visit'),
+        ('application', 'Application'),
+        ('joined', 'Joined'),
+        ('not_proceeding', 'Not Proceeding'),
+    ]
     event = models.ForeignKey(Event, on_delete=models.CASCADE, related_name='visitors')
     name = models.CharField(max_length=150)
     email = models.EmailField(blank=True)
     phone = models.CharField(max_length=30, blank=True)
     business_category = models.ForeignKey(BusinessCategory, on_delete=models.SET_NULL, null=True, blank=True)
+    stage = models.CharField(max_length=30, choices=STAGE_CHOICES, default='registered')
     attended = models.BooleanField(default=False)
     follow_up_status = models.CharField(max_length=20, choices=[('new','New'),('contacted','Contacted'),('qualified','Qualified'),('closed','Closed')], default='new')
     invited_by = models.ForeignKey(
         User, on_delete=models.SET_NULL, null=True, blank=True, related_name='invited_visitors',
+    )
+    owner = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True, related_name='owned_visitors',
     )
     confirmation_status = models.CharField(
         max_length=20,
         choices=[('invited', 'Invited'), ('confirmed', 'Confirmed'), ('declined', 'Declined')],
         default='invited',
     )
+    next_follow_up_date = models.DateField(null=True, blank=True)
+    second_visit_date = models.DateField(null=True, blank=True)
+    thank_you_sent_at = models.DateTimeField(null=True, blank=True)
+    reminder_sent_at = models.DateTimeField(null=True, blank=True)
+    follow_up_notes = models.TextField(blank=True)
     converted_lead = models.ForeignKey(
         'crm.Lead', on_delete=models.SET_NULL, null=True, blank=True, related_name='source_visitors',
     )

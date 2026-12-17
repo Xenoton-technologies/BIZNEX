@@ -91,3 +91,51 @@ class MeetingConflictIsolationAndAttendanceTests(TestCase):
         checkin = self.client.post(reverse('meeting_attendance', args=[first.pk]), {'status': 'attended'})
         self.assertEqual(checkin.status_code, 302)
         self.assertTrue(MeetingAttendance.objects.filter(meeting=first, user=self.bob, status='attended').exists())
+
+        # F08 QR check-in code display, duplicate check-in protection & 1-to-1 history
+        self.client.force_login(self.alice)
+        qr_resp = self.client.get(reverse('meeting_qr', args=[first.pk]))
+        self.assertEqual(qr_resp.status_code, 200)
+        self.assertContains(qr_resp, first.checkin_code)
+        first_checkin = self.client.post(
+            reverse('meeting_checkin'),
+            {'code': first.checkin_code, 'source': 'qr'},
+            follow=True,
+        )
+        self.assertEqual(first_checkin.status_code, 200)
+        self.assertContains(first_checkin, 'Checked in to')
+        dup_checkin = self.client.post(
+            reverse('meeting_checkin'),
+            {'code': first.checkin_code, 'source': 'qr'},
+            follow=True,
+        )
+        self.assertContains(dup_checkin, 'already checked in')
+
+        oto_resp = self.client.get(reverse('one_to_one_history'))
+        self.assertEqual(oto_resp.status_code, 200)
+        self.assertContains(oto_resp, 'Alice &amp; Bob 1-to-1')
+
+        # F09 Follow-up task create, toggle & owner isolation
+        from django.utils import timezone
+        from .models import FollowUpTask
+
+        task_resp = self.client.post(reverse('task_list'), {
+            'organization': self.org.pk,
+            'assigned_to': self.alice.pk,
+            'title': 'Send referral partner deck',
+            'due_at': (timezone.now() + timezone.timedelta(days=1)).strftime('%Y-%m-%dT%H:%M'),
+            'notes': 'Include pricing tiers.',
+        }, follow=True)
+        self.assertEqual(task_resp.status_code, 200)
+        task = FollowUpTask.objects.get(title='Send referral partner deck')
+        self.assertEqual(task.status, 'pending')
+
+        self.client.force_login(self.carol)
+        self.assertEqual(self.client.post(reverse('task_toggle', args=[task.pk])).status_code, 404)
+
+        self.client.force_login(self.alice)
+        self.client.post(reverse('task_toggle', args=[task.pk]))
+        task.refresh_from_db()
+        self.assertEqual(task.status, 'completed')
+        self.client.post(reverse('task_delete', args=[task.pk]))
+        self.assertFalse(FollowUpTask.objects.filter(pk=task.pk).exists())

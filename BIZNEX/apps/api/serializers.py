@@ -5,10 +5,10 @@ from apps.accounts.models import UserProfile
 from apps.ai_assistant.models import AIConversation, AIMessage
 from apps.crm.models import Lead
 from apps.events.models import Event, Visitor
-from apps.meetings.models import Meeting
+from apps.meetings.models import FollowUpTask, Meeting, MeetingAttendance
 from apps.members.models import LearningCredit, MemberAvailability, MemberProfile
 from apps.notifications.models import Notification
-from apps.organizations.models import BusinessCategory, Organization, OrganizationMembership
+from apps.organizations.models import BusinessCategory, MemberTestimonial, Organization, OrganizationMembership
 from apps.organizations.utils import accessible_organizations
 from apps.referrals.models import ClosedBusinessRecord, Referral, ReferralStatusHistory
 
@@ -23,7 +23,8 @@ class ProfileSerializer(serializers.ModelSerializer):
         model = UserProfile
         fields = (
             'username', 'email', 'first_name', 'last_name', 'phone', 'city',
-            'bio', 'share_contact', 'theme_mode', 'accent',
+            'website', 'bio', 'share_contact', 'theme_mode', 'accent', 'language',
+            'notify_in_app', 'notify_email', 'notify_push', 'onboarding_dismissed',
         )
 
     def validate_theme_mode(self, value):
@@ -83,10 +84,12 @@ class MemberProfileSerializer(serializers.ModelSerializer):
         model = MemberProfile
         fields = (
             'id', 'user_name', 'organization', 'organization_name', 'business_name',
-            'designation', 'industry', 'industry_name', 'skills', 'status',
-            'created_at', 'updated_at',
+            'designation', 'industry', 'industry_name', 'skills', 'bio_description',
+            'ideal_customer_profile', 'services', 'service_areas', 'approved_links',
+            'leadership_role_title', 'is_public_showcase', 'show_contact_in_showcase',
+            'version', 'status', 'created_at', 'updated_at',
         )
-        read_only_fields = ('id', 'user_name', 'organization_name', 'industry_name', 'created_at', 'updated_at')
+        read_only_fields = ('id', 'user_name', 'organization_name', 'industry_name', 'version', 'created_at', 'updated_at')
 
     def get_user_name(self, obj):
         return obj.user.get_full_name() or obj.user.username
@@ -122,14 +125,14 @@ class ReferralSerializer(serializers.ModelSerializer):
     class Meta:
         model = Referral
         fields = (
-            'id', 'organization', 'organization_name', 'sender_name', 'recipient',
-            'recipient_name', 'assigned_member', 'title', 'description',
-            'contact_person', 'contact_details', 'priority', 'status', 'notes',
-            'referral_date', 'created_at', 'updated_at', 'history',
+            'id', 'organization', 'organization_name', 'referral_scope', 'target_organization',
+            'sender_name', 'recipient', 'recipient_name', 'assigned_member', 'title',
+            'description', 'contact_person', 'contact_details', 'priority', 'status',
+            'follow_up_date', 'notes', 'version', 'referral_date', 'created_at', 'updated_at', 'history',
         )
         read_only_fields = (
             'id', 'organization_name', 'sender_name', 'recipient_name', 'status',
-            'referral_date', 'created_at', 'updated_at', 'history',
+            'version', 'referral_date', 'created_at', 'updated_at', 'history',
         )
 
     def get_fields(self):

@@ -55,3 +55,28 @@ class LeadSecurityAndWorkflowTests(TestCase):
         )
         self.assertEqual(response.status_code, 200)
         self.assertFalse(Lead.objects.filter(name='Cross-org Lead Attempt').exists())
+
+    def test_lead_edit_and_delete_permissions(self):
+        edit_url = reverse('lead_edit', args=[self.lead.pk])
+        delete_url = reverse('lead_delete', args=[self.lead.pk])
+
+        self.client.force_login(self.peer)
+        self.assertEqual(self.client.get(edit_url).status_code, 403)
+        self.assertEqual(self.client.post(delete_url).status_code, 403)
+
+        self.client.force_login(self.owner)
+        resp = self.client.post(edit_url, {
+            'organization': self.org.pk,
+            'name': 'Apex Retainer Renewed',
+            'company': 'Apex Logistics',
+            'value': '55000.00',
+            'status': 'won',
+        })
+        self.assertEqual(resp.status_code, 302)
+        self.lead.refresh_from_db()
+        self.assertEqual(self.lead.name, 'Apex Retainer Renewed')
+        self.assertEqual(self.lead.status, 'won')
+
+        self.client.force_login(self.admin)
+        self.assertEqual(self.client.post(delete_url).status_code, 302)
+        self.assertFalse(Lead.objects.filter(pk=self.lead.pk).exists())

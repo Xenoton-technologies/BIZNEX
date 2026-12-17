@@ -15,79 +15,79 @@
 
   <nav class="sidebar-nav" aria-label="Main navigation">
     <a href="{% url 'dashboard' %}" class="{% if url_name == 'dashboard' %}active{% endif %}">
-      <i class="bi bi-grid-1x2"></i><span>Dashboard</span>
+      <i class="bi bi-grid-1x2"></i><span>{{ t.dashboard|default:'Dashboard' }}</span>
     </a>
 
     <button
       type="button"
-      class="sidebar-popup-trigger {% if 'network_' in url_name or url_name == 'connection_update' %}active{% endif %}"
+      class="sidebar-popup-trigger {% if 'network_' in url_name or url_name == 'connection_update' or url_name == 'smart_matching' or url_name == 'one_to_one_planner' %}active{% endif %}"
       data-popup="networkPopup"
       aria-controls="networkPopup"
       aria-expanded="false"
     >
-      <i class="bi bi-globe2"></i><span>NETWORK</span><i class="bi bi-chevron-right sidebar-popup-chevron"></i>
+      <i class="bi bi-globe2"></i><span>{{ t.network|default:'NETWORK' }}</span><i class="bi bi-chevron-right sidebar-popup-chevron"></i>
     </button>
 
     <button
       type="button"
-      class="sidebar-popup-trigger {% if 'chapter_' in url_name and url_name != 'chapter_report' %}active{% endif %}"
+      class="sidebar-popup-trigger {% if 'chapter_' in url_name and url_name != 'chapter_report' or url_name == 'task_list' or url_name == 'visitor_pipeline' or url_name == 'one_to_one_history' or url_name == 'meeting_checkin' %}active{% endif %}"
       data-popup="operationsPopup"
       aria-controls="operationsPopup"
       aria-expanded="false"
     >
-      <i class="bi bi-gear-wide-connected"></i><span>OPERATIONS</span><i class="bi bi-chevron-right sidebar-popup-chevron"></i>
+      <i class="bi bi-gear-wide-connected"></i><span>{{ t.operations|default:'OPERATIONS' }}</span><i class="bi bi-chevron-right sidebar-popup-chevron"></i>
     </button>
 
     <button
       type="button"
-      class="sidebar-popup-trigger {% if url_name == 'reports' or url_name == 'chapter_report' %}active{% endif %}"
+      class="sidebar-popup-trigger {% if url_name == 'reports' or url_name == 'chapter_report' or url_name == 'palms_report' or url_name == 'chapter_health' or url_name == 'advanced_analytics' or url_name == 'admin_config_console' %}active{% endif %}"
       data-popup="reportsPopup"
       aria-controls="reportsPopup"
       aria-expanded="false"
     >
-      <i class="bi bi-bar-chart-line"></i><span>REPORTS</span><i class="bi bi-chevron-right sidebar-popup-chevron"></i>
+      <i class="bi bi-bar-chart-line"></i><span>{{ t.reports|default:'REPORTS' }}</span><i class="bi bi-chevron-right sidebar-popup-chevron"></i>
     </button>
 
     <div class="sidebar-nav-divider"><span>MY WORKSPACE</span></div>
 
     <a href="{% url 'organization_list' %}" class="{% if 'organization' in url_name %}active{% endif %}">
-      <i class="bi bi-buildings"></i><span>Organizations</span>
+      <i class="bi bi-buildings"></i><span>{{ t.organizations|default:'Organizations' }}</span>
     </a>
     <a href="{% url 'member_list' %}" class="{% if 'member' in url_name %}active{% endif %}">
-      <i class="bi bi-people"></i><span>Members</span>
+      <i class="bi bi-people"></i><span>{{ t.members|default:'Members' }}</span>
     </a>
     <a href="{% url 'business_directory' %}" class="{% if url_name == 'business_directory' %}active{% endif %}">
-      <i class="bi bi-person-vcard"></i><span>Business Directory</span>
+      <i class="bi bi-person-vcard"></i><span>{{ t.business_directory|default:'Business Directory' }}</span>
     </a>
     <a href="{% url 'referral_list' %}" class="{% if 'referral' in url_name %}active{% endif %}">
-      <i class="bi bi-arrow-left-right"></i><span>Referrals</span>
+      <i class="bi bi-arrow-left-right"></i><span>{{ t.referrals|default:'Referrals' }}</span>
     </a>
     <a href="{% url 'meeting_calendar' %}" class="{% if url_name == 'meeting_calendar' %}active{% endif %}">
-      <i class="bi bi-calendar3"></i><span>Calendar</span>
+      <i class="bi bi-calendar3"></i><span>{{ t.calendar|default:'Calendar' }}</span>
     </a>
     <a href="{% url 'meeting_list' %}" class="{% if url_name == 'meeting_list' or url_name == 'meeting_create' or url_name == 'meeting_edit' %}active{% endif %}">
-      <i class="bi bi-camera-video"></i><span>Meetings</span>
+      <i class="bi bi-camera-video"></i><span>{{ t.meetings|default:'Meetings' }}</span>
     </a>
     <a href="{% url 'lead_list' %}" class="{% if 'lead' in url_name %}active{% endif %}">
-      <i class="bi bi-kanban"></i><span>CRM &amp; Leads</span>
+      <i class="bi bi-kanban"></i><span>{{ t.crm_leads|default:'CRM & Leads' }}</span>
     </a>
     <a href="{% url 'event_list' %}" class="{% if 'event' in url_name %}active{% endif %}">
-      <i class="bi bi-ticket-perforated"></i><span>Events</span>
+      <i class="bi bi-ticket-perforated"></i><span>{{ t.events|default:'Events' }}</span>
     </a>
     <a href="{% url 'visitor_list' %}" class="{% if 'visitor' in url_name %}active{% endif %}">
-      <i class="bi bi-person-badge"></i><span>Visitors</span>
+      <i class="bi bi-person-badge"></i><span>{{ t.visitors|default:'Visitors' }}</span>
     </a>
     <a href="{% url 'reports' %}" class="{% if url_name == 'reports' %}active{% endif %}">
-      <i class="bi bi-graph-up-arrow"></i><span>Reports</span>
+      <i class="bi bi-graph-up-arrow"></i><span>{{ t.reports|default:'Reports' }}</span>
     </a>
     <a href="{% url 'ai_assistant' %}" class="{% if url_name == 'ai_assistant' %}active{% endif %}">
-      <i class="bi bi-stars"></i><span>AI Assistant</span>
+      <i class="bi bi-stars"></i><span>{{ t.ai_assistant|default:'AI Assistant' }}</span>
     </a>
     <a href="{% url 'notification_list' %}" class="{% if 'notification' in url_name %}active{% endif %}">
-      <i class="bi bi-bell"></i><span>Notifications</span>
+      <i class="bi bi-bell"></i><span>{{ t.notifications|default:'Notifications' }}</span>
     </a>
     <a href="{% url 'settings' %}" class="{% if url_name == 'settings' or url_name == 'profile' %}active{% endif %}">
-      <i class="bi bi-gear"></i><span>Settings</span>
+      <i class="bi bi-gear"></i><span>{{ t.settings|default:'Settings' }}</span>
     </a>
   </nav>
 
@@ -96,23 +96,30 @@
     <form method="post" action="{% url 'logout' %}" class="sidebar-logout-form">
       {% csrf_token %}
       <button type="submit" class="sidebar-logout">
-        <i class="bi bi-box-arrow-right"></i><span>Logout</span>
+        <i class="bi bi-box-arrow-right"></i><span>{{ t.logout|default:'Logout' }}</span>
       </button>
     </form>
   </div>
 </aside>
 
 <div class="sidebar-popup" id="networkPopup" role="dialog" aria-labelledby="networkPopupTitle" aria-hidden="true">
-  <h2 id="networkPopupTitle">Network</h2>
+  <h2 id="networkPopupTitle">{{ t.network|default:'Network' }}</h2>
   <a href="{% url 'network_group_list' %}"><i class="bi bi-people"></i><span>Groups</span></a>
   <a href="{% url 'network_connections' %}"><i class="bi bi-person-plus"></i><span>Connections</span></a>
   <a href="{% url 'network_testimonials' %}"><i class="bi bi-chat-quote"></i><span>Testimonials</span></a>
   <a href="{% url 'network_gallery' %}"><i class="bi bi-images"></i><span>Picture Gallery</span></a>
+  <a href="{% url 'smart_matching' %}"><i class="bi bi-compass"></i><span>{{ t.smart_matching|default:'Smart Matching' }}</span></a>
+  <a href="{% url 'one_to_one_planner' %}"><i class="bi bi-calendar2-check"></i><span>{{ t.one_to_one_planner|default:'1-to-1 Planner' }}</span></a>
 </div>
 
 <div class="sidebar-popup" id="operationsPopup" role="dialog" aria-labelledby="operationsPopupTitle" aria-hidden="true">
-  <h2 id="operationsPopupTitle">Operations</h2>
+  <h2 id="operationsPopupTitle">{{ t.operations|default:'Operations' }}</h2>
   <a href="{% url 'chapter_overview' %}"><i class="bi bi-buildings"></i><span>Chapter Hub</span></a>
+  <a href="{% url 'one_to_one_history' %}"><i class="bi bi-clock-history"></i><span>1-to-1 History</span></a>
+  <a href="{% url 'task_list' %}"><i class="bi bi-check2-square"></i><span>{{ t.tasks|default:'Tasks & Reminders' }}</span></a>
+  <a href="{% url 'meeting_checkin' %}"><i class="bi bi-qr-code-scan"></i><span>QR Check-in</span></a>
+  <a href="{% url 'visitor_pipeline' %}"><i class="bi bi-kanban"></i><span>{{ t.visitor_pipeline|default:'Visitor Pipeline' }}</span></a>
+  <a href="{% url 'ai_meeting_notes' %}"><i class="bi bi-journal-text"></i><span>Meeting Notes AI</span></a>
   <a href="{% url 'chapter_goals' %}"><i class="bi bi-bullseye"></i><span>Chapter Goals</span></a>
   <a href="{% url 'chapter_news' %}"><i class="bi bi-megaphone"></i><span>Chapter News</span></a>
   <a href="{% url 'chapter_documents' %}"><i class="bi bi-folder2-open"></i><span>Shared Documents</span></a>
@@ -120,8 +127,14 @@
 </div>
 
 <div class="sidebar-popup" id="reportsPopup" role="dialog" aria-labelledby="reportsPopupTitle" aria-hidden="true">
-  <h2 id="reportsPopupTitle">Reports</h2>
+  <h2 id="reportsPopupTitle">{{ t.reports|default:'Reports' }}</h2>
   <a href="{% url 'reports' %}"><i class="bi bi-graph-up-arrow"></i><span>Personal &amp; Org Reports</span></a>
-  <a href="{% url 'chapter_report' %}"><i class="bi bi-bar-chart-line"></i><span>Chapter Report</span></a>
+  <a href="{% url 'palms_report' %}"><i class="bi bi-table"></i><span>{{ t.palms_reports|default:'PALMS Reports' }}</span></a>
+  <a href="{% url 'chapter_health' %}"><i class="bi bi-heart-pulse"></i><span>{{ t.chapter_health|default:'Chapter Health' }}</span></a>
+  <a href="{% url 'advanced_analytics' %}"><i class="bi bi-bar-chart-line"></i><span>{{ t.analytics|default:'Advanced Analytics' }}</span></a>
+  <a href="{% url 'followup_copilot' %}"><i class="bi bi-chat-square-text"></i><span>{{ t.followup_copilot|default:'Follow-up Copilot' }}</span></a>
+  <a href="{% url 'weekly_coach' %}"><i class="bi bi-lightning-charge"></i><span>{{ t.weekly_coach|default:'Weekly Action Coach' }}</span></a>
+  <a href="{% url 'chapter_report' %}"><i class="bi bi-file-earmark-bar-graph"></i><span>Chapter Report</span></a>
+  <a href="{% url 'admin_config_console' %}"><i class="bi bi-sliders"></i><span>{{ t.admin_config|default:'Admin Console' }}</span></a>
 </div>
 {% endwith %}

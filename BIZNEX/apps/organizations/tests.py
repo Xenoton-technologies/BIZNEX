@@ -1,6 +1,6 @@
 from io import BytesIO
 import tempfile
-from datetime import timedelta
+from datetime import date, timedelta
 
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
@@ -478,3 +478,201 @@ class NetworkPortalTests(TestCase):
         group.image.name = 'network-groups/nonexistent-missing.png'
         group.save(update_fields=['image'])
         self.assertEqual(self.client.get(reverse('network_group_image', args=[group.pk])).status_code, 404)
+
+        # PALMS report, CSV export, period lock, F07 Chapter Health, F13 Analytics, F18 Admin Console
+        from .models import ChapterSettings, PalmsReportLock
+
+        self.client.force_login(self.admin)
+        cfg_resp = self.client.post(
+            f"{reverse('admin_config_console')}?organization={self.organization.pk}",
+            {
+                'region': 'IN-TN',
+                'currency_code': 'INR',
+                'date_format': '%d/%m/%Y',
+                'palms_period_type': 'monthly',
+                'ceu_credit_multiplier': '1.00',
+                'ageing_referral_days': '14',
+                'allow_cross_chapter_referrals': 'on',
+                'require_tyfcb_approval': 'on',
+                'require_ceu_approval': 'on',
+                'hide_tyfcb_amounts_from_peers': 'on',
+                'notification_templates_json': '{}',
+            },
+        )
+        self.assertEqual(cfg_resp.status_code, 302)
+        cfg = ChapterSettings.objects.get(organization=self.organization)
+        self.assertTrue(cfg.hide_tyfcb_amounts_from_peers)
+
+        palms_resp = self.client.get(reverse('palms_report'), {'organization': self.organization.pk})
+        self.assertEqual(palms_resp.status_code, 200)
+        self.assertContains(palms_resp, 'PALMS Report')
+
+        csv_resp = self.client.get(reverse('palms_export_csv'), {'organization': self.organization.pk})
+        self.assertEqual(csv_resp.status_code, 200)
+        self.assertEqual(csv_resp['Content-Type'], 'text/csv')
+
+        lock_resp = self.client.post(reverse('palms_finalize'), {
+            'organization': self.organization.pk,
+            'period_key': '2026-12',
+            'action': 'finalize',
+        })
+        self.assertEqual(lock_resp.status_code, 302)
+        self.assertTrue(PalmsReportLock.objects.filter(organization=self.organization, period_key='2026-12', status='finalized').exists())
+
+        self.assertEqual(self.client.get(reverse('chapter_health'), {'organization': self.organization.pk}).status_code, 200)
+        self.assertEqual(self.client.get(reverse('advanced_analytics'), {'organization': self.organization.pk}).status_code, 200)
+
+        # Member without admin/leader role is denied Admin Console
+        self.client.force_login(self.member_user)
+        self.assertEqual(self.client.get(reverse('admin_config_console'), {'organization': self.organization.pk}).status_code, 403)
+
+
+class BugReportRegressionTests(TestCase):
+    def setUp(self):
+        self.admin = User.objects.create_user(
+            'bug_admin',
+            email='bug_admin@bmc.local',
+            password='Password123!',
+            first_name='Admin',
+            last_name='User',
+        )
+        self.member_user = User.objects.create_user(
+            'bug_member',
+            email='bug_member@bmc.local',
+            password='Password123!',
+            first_name='Member',
+            last_name='User',
+        )
+        self.outsider = User.objects.create_user(
+            'bug_outsider',
+            email='bug_outsider@bmc.local',
+            password='Password123!',
+        )
+        self.organization = Organization.objects.create(
+            name='BMC Madurai Central',
+            slug='bmc-madurai-central',
+            city='Madurai',
+            currency_code='INR',
+            created_by=self.admin,
+        )
+        OrganizationMembership.objects.create(
+            user=self.admin, organization=self.organization, role='admin', is_active=True
+        )
+        OrganizationMembership.objects.create(
+            user=self.member_user, organization=self.organization, role='member', is_active=True
+        )
+
+    def test_organization_form_phone_and_email_validation(self):
+        from .views import OrganizationForm
+
+        invalid_phones = ['55555', '123456789', '12345678901', '98765abc10', '98765@3210', '+91 98765']
+        for phone in invalid_phones:
+            form = OrganizationForm(data={'name': 'Test Org', 'phone': phone, 'email': 'valid@bmc.local'})
+            self.assertFalse(form.is_valid(), f'Phone {phone!r} should be invalid')
+            self.assertIn('phone', form.errors)
+
+        valid_phones = ['', '9876543210', '+91 9876543210', '+1 4155552671', '(987) 654-3210']
+        for phone in valid_phones:
+            form = OrganizationForm(data={'name': 'Test Org', 'phone': phone, 'email': 'valid@bmc.local'})
+            self.assertTrue(form.is_valid(), f'Phone {phone!r} should be valid: {form.errors}')
+
+        bad_email = OrganizationForm(data={'name': 'Test Org', 'phone': '9876543210', 'email': 'not-an-email'})
+        self.assertFalse(bad_email.is_valid())
+        self.assertIn('email', bad_email.errors)
+
+    def test_chapter_bulletin_draft_publish_and_remove_workflow(self):
+        self.client.force_login(self.admin)
+        draft_resp = self.client.post(reverse('chapter_news'), {
+            'organization': self.organization.pk,
+            'title': 'Upcoming Meet Draft',
+            'body': 'Agenda will be finalized tomorrow.',
+            'is_published': 'on',
+            'save_draft': '1',
+        })
+        self.assertRedirects(draft_resp, f"{reverse('chapter_news')}?organization={self.organization.pk}")
+        draft_post = ChapterNews.objects.get(title='Upcoming Meet Draft')
+        self.assertFalse(draft_post.is_published)
+
+        # Draft is hidden from non-author chapter members until published
+        self.client.force_login(self.member_user)
+        member_view = self.client.get(reverse('chapter_news'), {'organization': self.organization.pk})
+        self.assertNotContains(member_view, 'Upcoming Meet Draft')
+
+        # Author/leader publishes draft
+        self.client.force_login(self.admin)
+        pub_resp = self.client.post(reverse('chapter_news_publish', args=[draft_post.pk]))
+        self.assertRedirects(pub_resp, f"{reverse('chapter_news')}?organization={self.organization.pk}")
+        draft_post.refresh_from_db()
+        self.assertTrue(draft_post.is_published)
+
+        # Non-author member cannot remove admin update; leader/author can remove
+        self.client.force_login(self.member_user)
+        self.client.post(reverse('chapter_news_delete', args=[draft_post.pk]))
+        self.assertTrue(ChapterNews.objects.filter(pk=draft_post.pk).exists())
+
+        self.client.force_login(self.admin)
+        del_resp = self.client.post(reverse('chapter_news_delete', args=[draft_post.pk]))
+        self.assertRedirects(del_resp, f"{reverse('chapter_news')}?organization={self.organization.pk}")
+        self.assertFalse(ChapterNews.objects.filter(pk=draft_post.pk).exists())
+
+    def test_chapter_goal_and_document_delete_redirects_and_permissions(self):
+        self.client.force_login(self.admin)
+        goal = ChapterGoal.objects.create(
+            organization=self.organization,
+            title='Weekly Referrals Goal',
+            metric='referrals',
+            target_value=25,
+            current_value=5,
+            start_date=date.today(),
+            end_date=date.today() + timedelta(days=30),
+            owner=self.admin,
+        )
+        del_goal_resp = self.client.post(reverse('chapter_goal_delete', args=[goal.pk]))
+        self.assertRedirects(del_goal_resp, f"{reverse('chapter_goals')}?organization={self.organization.pk}")
+        self.assertFalse(ChapterGoal.objects.filter(pk=goal.pk).exists())
+
+        with tempfile.TemporaryDirectory() as media_root:
+            with override_settings(MEDIA_ROOT=media_root):
+                doc_resp = self.client.post(reverse('chapter_documents'), {
+                    'organization': self.organization.pk,
+                    'title': 'Chapter Handbook',
+                    'description': 'Official chapter rules.',
+                    'file': SimpleUploadedFile('handbook.txt', b'Rules v1', content_type='text/plain'),
+                })
+                self.assertRedirects(doc_resp, f"{reverse('chapter_documents')}?organization={self.organization.pk}")
+                document = ChapterDocument.objects.get(title='Chapter Handbook')
+                del_doc = self.client.post(reverse('chapter_document_delete', args=[document.pk]))
+                self.assertRedirects(del_doc, f"{reverse('chapter_documents')}?organization={self.organization.pk}")
+                self.assertFalse(ChapterDocument.objects.filter(pk=document.pk).exists())
+
+    def test_chapter_message_delete_is_per_user_until_both_delete(self):
+        self.client.force_login(self.admin)
+        self.client.post(reverse('chapter_messages'), {
+            'organization': self.organization.pk,
+            'recipient': self.member_user.pk,
+            'subject': 'One-to-One Slot',
+            'body': 'Let us meet on Thursday at 8 AM.',
+        })
+        msg = ChapterMessage.objects.get(subject='One-to-One Slot')
+
+        # Outsider cannot delete
+        self.client.force_login(self.outsider)
+        self.assertEqual(self.client.post(reverse('chapter_message_delete', args=[msg.pk])).status_code, 404)
+
+        # Recipient deletes from inbox -> stays in sender's sent box
+        self.client.force_login(self.member_user)
+        del_inbox = self.client.post(reverse('chapter_message_delete', args=[msg.pk]), {'box': 'inbox'})
+        self.assertRedirects(del_inbox, f"{reverse('chapter_messages')}?organization={self.organization.pk}")
+        msg.refresh_from_db()
+        self.assertTrue(msg.deleted_by_recipient)
+        self.assertFalse(msg.deleted_by_sender)
+        self.assertNotContains(self.client.get(reverse('chapter_messages'), {'organization': self.organization.pk}), 'One-to-One Slot')
+
+        self.client.force_login(self.admin)
+        sent_page = self.client.get(reverse('chapter_messages'), {'organization': self.organization.pk, 'box': 'sent'})
+        self.assertContains(sent_page, 'One-to-One Slot')
+
+        # Sender also deletes from Sent -> permanently removed from DB
+        del_sent = self.client.post(reverse('chapter_message_delete', args=[msg.pk]), {'box': 'sent'})
+        self.assertRedirects(del_sent, f"{reverse('chapter_messages')}?organization={self.organization.pk}&box=sent")
+        self.assertFalse(ChapterMessage.objects.filter(pk=msg.pk).exists())

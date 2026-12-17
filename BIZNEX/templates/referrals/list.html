@@ -9,29 +9,66 @@
     <p>Track opportunities shared across your {{ brand.name }} chapters</p>
   </div>
   <div class="d-flex flex-wrap gap-2">
+    <a class="btn btn-light" href="{% url 'followup_copilot' %}"><i class="bi bi-clock-history me-1"></i>Follow-up Copilot</a>
     <a class="btn btn-light" href="{% url 'closed_business_list' %}"><i class="bi bi-cash-coin me-1"></i>Closed Business</a>
     <a class="btn btn-primary" href="{% url 'referral_create' %}"><i class="bi bi-plus-lg me-1"></i>Create referral</a>
   </div>
 </div>
+
 <form class="panel mb-3">
-  <select class="form-select" name="status" onchange="this.form.submit()">
-    <option value="">All statuses</option>
-    {% for value,label in statuses %}<option value="{{ value }}" {% if request.GET.status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
-  </select>
+  <div class="row g-2 align-items-end">
+    <div class="col-md-4">
+      <label class="form-label small" for="refBox">Direction</label>
+      <select class="form-select" id="refBox" name="box" onchange="this.form.submit()">
+        <option value="" {% if not selected_box %}selected{% endif %}>All referrals</option>
+        <option value="given" {% if selected_box == 'given' %}selected{% endif %}>Given by me</option>
+        <option value="received" {% if selected_box == 'received' %}selected{% endif %}>Received by me</option>
+      </select>
+    </div>
+    <div class="col-md-4">
+      <label class="form-label small" for="refStatusFilter">Status</label>
+      <select class="form-select" id="refStatusFilter" name="status" onchange="this.form.submit()">
+        <option value="">All statuses</option>
+        {% for value,label in statuses %}
+          <option value="{{ value }}" {% if selected_status == value %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-4 d-flex gap-2">
+      <div class="form-check mt-2">
+        <input class="form-check-input" type="checkbox" id="refAgeing" name="ageing" value="1" {% if ageing_only %}checked{% endif %} onchange="this.form.submit()">
+        <label class="form-check-label small" for="refAgeing">Ageing (14+ days) only</label>
+      </div>
+    </div>
+  </div>
 </form>
+
 <div class="panel table-responsive">
-  <table class="table">
-    <thead><tr><th>Title</th><th>Recipient</th><th>Priority</th><th>Status</th></tr></thead>
+  <table class="table align-middle">
+    <thead>
+      <tr>
+        <th>Title</th>
+        <th>Scope</th>
+        <th>From / To</th>
+        <th>Priority</th>
+        <th>Status</th>
+      </tr>
+    </thead>
     <tbody>
       {% for referral in referrals %}
         <tr>
-          <td><a href="{% url 'referral_detail' referral.pk %}">{{ referral.title }}</a></td>
-          <td>{{ referral.recipient.get_full_name|default:referral.recipient.username }}</td>
+          <td><a href="{% url 'referral_detail' referral.pk %}"><strong>{{ referral.title }}</strong></a></td>
+          <td class="small">{{ referral.get_referral_scope_display|default:'Chapter' }}</td>
+          <td class="small">
+            {{ referral.sender.get_full_name|default:referral.sender.username }}
+            <i class="bi bi-arrow-right mx-1"></i>
+            {{ referral.recipient.get_full_name|default:referral.recipient.username }}
+          </td>
           <td>{{ referral.get_priority_display }}</td>
-          <td><span class="badge text-bg-light">{{ referral.get_status_display }}</span></td>
+          <td>{% include 'components/common/badge.html' with label=referral.get_status_display tone='green' %}</td>
         </tr>
       {% empty %}
-        <tr><td colspan="4" class="text-muted">No referrals yet.</td></tr>
+        <tr><td colspan="5" class="text-muted">No referrals match the selected filters.</td></tr>
       {% endfor %}
     </tbody>
   </table>
