@@ -205,7 +205,7 @@ class ReusableLoginArchitectureTests(TestCase):
         self.assertContains(response, 'Privacy Policy')
         self.assertContains(response, 'class="auth-overview-btn')
         self.assertContains(response, 'href="/" class="auth-overview-btn')
-        self.assertContains(response, 'design-system.css?v=14')
+        self.assertContains(response, 'design-system.css?v=15')
         self.assertContains(response, 'js/core/csrf.js')
         self.assertContains(response, 'js/core/http.js')
         self.assertContains(response, 'js/core/validation.js')

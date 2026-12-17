@@ -1,20 +1,28 @@
 {% load static %}
 {% with url_name=request.resolver_match.url_name|default:'' %}
 <aside class="sidebar" id="sidebar">
-  <button type="button" class="sidebar-collapse icon-btn d-none d-lg-grid" id="sidebarCollapse" aria-label="Collapse sidebar">
-    <i class="bi bi-layout-sidebar"></i>
-  </button>
-
-  <a class="brand" href="{% url 'dashboard' %}" aria-label="{{ brand.title }}">
-    <img src="{% static brand.mark_static %}" alt="{{ brand.name }}" class="h-9 w-auto rounded-lg object-contain shadow-sm" style="max-width:44px">
-    <div class="flex flex-col leading-tight">
-      <strong>{{ brand.name }}</strong>
-      <small class="text-[9px] font-semibold uppercase tracking-[0.14em] opacity-80">{{ brand.chapter_default }}</small>
-    </div>
-  </a>
+  <div class="sidebar-header">
+    <a class="brand" href="{% url 'dashboard' %}" aria-label="{{ brand.title }}" title="{{ brand.title }}">
+      <img src="{% static brand.mark_static %}" alt="{{ brand.name }}" class="h-9 w-auto rounded-lg object-contain shadow-sm" style="max-width:44px">
+      <div class="sidebar-brand-copy flex flex-col leading-tight">
+        <strong>{{ brand.name }}</strong>
+        <small class="text-[9px] font-semibold uppercase tracking-[0.14em] opacity-80">{{ brand.chapter_default }}</small>
+      </div>
+    </a>
+    <button
+      type="button"
+      class="sidebar-collapse icon-btn d-none d-lg-grid"
+      id="sidebarCollapse"
+      aria-label="Collapse sidebar"
+      aria-expanded="true"
+      title="Collapse sidebar"
+    >
+      <i class="bi bi-chevron-double-left" aria-hidden="true"></i>
+    </button>
+  </div>
 
   <nav class="sidebar-nav" aria-label="Main navigation">
-    <a href="{% url 'dashboard' %}" class="{% if url_name == 'dashboard' %}active{% endif %}">
+    <a href="{% url 'dashboard' %}" class="{% if url_name == 'dashboard' %}active{% endif %}" title="{{ t.dashboard|default:'Dashboard' }}">
       <i class="bi bi-grid-1x2"></i><span>{{ t.dashboard|default:'Dashboard' }}</span>
     </a>
 
@@ -24,6 +32,7 @@
       data-popup="networkPopup"
       aria-controls="networkPopup"
       aria-expanded="false"
+      title="{{ t.network|default:'NETWORK' }}"
     >
       <i class="bi bi-globe2"></i><span>{{ t.network|default:'NETWORK' }}</span><i class="bi bi-chevron-right sidebar-popup-chevron"></i>
     </button>
@@ -34,6 +43,7 @@
       data-popup="operationsPopup"
       aria-controls="operationsPopup"
       aria-expanded="false"
+      title="{{ t.operations|default:'OPERATIONS' }}"
     >
       <i class="bi bi-gear-wide-connected"></i><span>{{ t.operations|default:'OPERATIONS' }}</span><i class="bi bi-chevron-right sidebar-popup-chevron"></i>
     </button>
@@ -44,49 +54,50 @@
       data-popup="reportsPopup"
       aria-controls="reportsPopup"
       aria-expanded="false"
+      title="{{ t.reports|default:'REPORTS' }}"
     >
       <i class="bi bi-bar-chart-line"></i><span>{{ t.reports|default:'REPORTS' }}</span><i class="bi bi-chevron-right sidebar-popup-chevron"></i>
     </button>
 
     <div class="sidebar-nav-divider"><span>MY WORKSPACE</span></div>
 
-    <a href="{% url 'organization_list' %}" class="{% if 'organization' in url_name %}active{% endif %}">
+    <a href="{% url 'organization_list' %}" class="{% if 'organization' in url_name %}active{% endif %}" title="{{ t.organizations|default:'Organizations' }}">
       <i class="bi bi-buildings"></i><span>{{ t.organizations|default:'Organizations' }}</span>
     </a>
-    <a href="{% url 'member_list' %}" class="{% if 'member' in url_name %}active{% endif %}">
+    <a href="{% url 'member_list' %}" class="{% if 'member' in url_name %}active{% endif %}" title="{{ t.members|default:'Members' }}">
       <i class="bi bi-people"></i><span>{{ t.members|default:'Members' }}</span>
     </a>
-    <a href="{% url 'business_directory' %}" class="{% if url_name == 'business_directory' %}active{% endif %}">
+    <a href="{% url 'business_directory' %}" class="{% if url_name == 'business_directory' %}active{% endif %}" title="{{ t.business_directory|default:'Business Directory' }}">
       <i class="bi bi-person-vcard"></i><span>{{ t.business_directory|default:'Business Directory' }}</span>
     </a>
-    <a href="{% url 'referral_list' %}" class="{% if 'referral' in url_name %}active{% endif %}">
+    <a href="{% url 'referral_list' %}" class="{% if 'referral' in url_name %}active{% endif %}" title="{{ t.referrals|default:'Referrals' }}">
       <i class="bi bi-arrow-left-right"></i><span>{{ t.referrals|default:'Referrals' }}</span>
     </a>
-    <a href="{% url 'meeting_calendar' %}" class="{% if url_name == 'meeting_calendar' %}active{% endif %}">
+    <a href="{% url 'meeting_calendar' %}" class="{% if url_name == 'meeting_calendar' %}active{% endif %}" title="{{ t.calendar|default:'Calendar' }}">
       <i class="bi bi-calendar3"></i><span>{{ t.calendar|default:'Calendar' }}</span>
     </a>
-    <a href="{% url 'meeting_list' %}" class="{% if url_name == 'meeting_list' or url_name == 'meeting_create' or url_name == 'meeting_edit' %}active{% endif %}">
+    <a href="{% url 'meeting_list' %}" class="{% if url_name == 'meeting_list' or url_name == 'meeting_create' or url_name == 'meeting_edit' %}active{% endif %}" title="{{ t.meetings|default:'Meetings' }}">
       <i class="bi bi-camera-video"></i><span>{{ t.meetings|default:'Meetings' }}</span>
     </a>
-    <a href="{% url 'lead_list' %}" class="{% if 'lead' in url_name %}active{% endif %}">
+    <a href="{% url 'lead_list' %}" class="{% if 'lead' in url_name %}active{% endif %}" title="{{ t.crm_leads|default:'CRM & Leads' }}">
       <i class="bi bi-kanban"></i><span>{{ t.crm_leads|default:'CRM & Leads' }}</span>
     </a>
-    <a href="{% url 'event_list' %}" class="{% if 'event' in url_name %}active{% endif %}">
+    <a href="{% url 'event_list' %}" class="{% if 'event' in url_name %}active{% endif %}" title="{{ t.events|default:'Events' }}">
       <i class="bi bi-ticket-perforated"></i><span>{{ t.events|default:'Events' }}</span>
     </a>
-    <a href="{% url 'visitor_list' %}" class="{% if 'visitor' in url_name %}active{% endif %}">
+    <a href="{% url 'visitor_list' %}" class="{% if 'visitor' in url_name %}active{% endif %}" title="{{ t.visitors|default:'Visitors' }}">
       <i class="bi bi-person-badge"></i><span>{{ t.visitors|default:'Visitors' }}</span>
     </a>
-    <a href="{% url 'reports' %}" class="{% if url_name == 'reports' %}active{% endif %}">
+    <a href="{% url 'reports' %}" class="{% if url_name == 'reports' %}active{% endif %}" title="{{ t.reports|default:'Reports' }}">
       <i class="bi bi-graph-up-arrow"></i><span>{{ t.reports|default:'Reports' }}</span>
     </a>
-    <a href="{% url 'ai_assistant' %}" class="{% if url_name == 'ai_assistant' %}active{% endif %}">
+    <a href="{% url 'ai_assistant' %}" class="{% if url_name == 'ai_assistant' %}active{% endif %}" title="{{ t.ai_assistant|default:'AI Assistant' }}">
       <i class="bi bi-stars"></i><span>{{ t.ai_assistant|default:'AI Assistant' }}</span>
     </a>
-    <a href="{% url 'notification_list' %}" class="{% if 'notification' in url_name %}active{% endif %}">
+    <a href="{% url 'notification_list' %}" class="{% if 'notification' in url_name %}active{% endif %}" title="{{ t.notifications|default:'Notifications' }}">
       <i class="bi bi-bell"></i><span>{{ t.notifications|default:'Notifications' }}</span>
     </a>
-    <a href="{% url 'settings' %}" class="{% if url_name == 'settings' or url_name == 'profile' %}active{% endif %}">
+    <a href="{% url 'settings' %}" class="{% if url_name == 'settings' or url_name == 'profile' %}active{% endif %}" title="{{ t.settings|default:'Settings' }}">
       <i class="bi bi-gear"></i><span>{{ t.settings|default:'Settings' }}</span>
     </a>
   </nav>
@@ -95,12 +106,31 @@
     <form id="themePreferenceForm">{% csrf_token %}</form>
     <form method="post" action="{% url 'logout' %}" class="sidebar-logout-form">
       {% csrf_token %}
-      <button type="submit" class="sidebar-logout">
+      <button type="submit" class="sidebar-logout" title="{{ t.logout|default:'Logout' }}">
         <i class="bi bi-box-arrow-right"></i><span>{{ t.logout|default:'Logout' }}</span>
       </button>
     </form>
   </div>
 </aside>
+<script>
+  (function () {
+    if (document.documentElement.classList.contains('sidebar-is-collapsed')) {
+      var sb = document.getElementById('sidebar');
+      var btn = document.getElementById('sidebarCollapse');
+      if (sb) sb.classList.add('collapsed');
+      if (btn) {
+        btn.setAttribute('aria-label', 'Expand sidebar');
+        btn.setAttribute('aria-expanded', 'false');
+        btn.setAttribute('title', 'Expand sidebar');
+        var icon = btn.querySelector('i');
+        if (icon) {
+          icon.classList.remove('bi-chevron-double-left');
+          icon.classList.add('bi-chevron-double-right');
+        }
+      }
+    }
+  })();
+</script>
 
 <div class="sidebar-popup" id="networkPopup" role="dialog" aria-labelledby="networkPopupTitle" aria-hidden="true">
   <h2 id="networkPopupTitle">{{ t.network|default:'Network' }}</h2>

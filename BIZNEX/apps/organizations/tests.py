@@ -676,3 +676,63 @@ class BugReportRegressionTests(TestCase):
         del_sent = self.client.post(reverse('chapter_message_delete', args=[msg.pk]), {'box': 'sent'})
         self.assertRedirects(del_sent, f"{reverse('chapter_messages')}?organization={self.organization.pk}&box=sent")
         self.assertFalse(ChapterMessage.objects.filter(pk=msg.pk).exists())
+
+
+class SidebarAndBreadcrumbNavigationTests(TestCase):
+    def setUp(self):
+        self.admin = User.objects.create_user(
+            'nav_admin',
+            email='nav_admin@bmc.local',
+            password='Password123!',
+            first_name='Nav',
+            last_name='Admin',
+        )
+        self.organization = Organization.objects.create(
+            name='BMC Madurai Navigation',
+            slug='bmc-madurai-navigation',
+            city='Madurai',
+            currency_code='INR',
+            created_by=self.admin,
+        )
+        OrganizationMembership.objects.create(
+            user=self.admin, organization=self.organization, role='admin', is_active=True
+        )
+        self.member_profile = MemberProfile.objects.create(
+            user=self.admin, organization=self.organization, business_name='Nav Biz', status='active'
+        )
+        self.group = NetworkGroup.objects.create(
+            organization=self.organization, name='Madurai Nav Circle', created_by=self.admin
+        )
+
+    def test_sidebar_renders_collapse_control_and_state_persistence_hook(self):
+        self.client.force_login(self.admin)
+        resp = self.client.get(reverse('dashboard'))
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, 'id="sidebarCollapse"')
+        self.assertContains(resp, 'aria-label="Collapse sidebar"')
+        self.assertContains(resp, 'bmc_sidebar_collapsed')
+        self.assertContains(resp, 'data-popup="networkPopup"')
+        self.assertContains(resp, 'data-popup="operationsPopup"')
+        self.assertContains(resp, 'data-popup="reportsPopup"')
+        self.assertNotContains(resp, 'class="bmc-page-nav"')
+
+    def test_nested_pages_render_clickable_breadcrumbs_and_safe_back_links(self):
+        self.client.force_login(self.admin)
+        top_orgs = self.client.get(reverse('organization_list'))
+        self.assertNotContains(top_orgs, 'class="bmc-page-nav"')
+
+        checks = [
+            (reverse('organization_create'), reverse('organization_list'), 'New Organization'),
+            (reverse('network_group_detail', args=[self.group.pk]), reverse('network_group_list'), 'Group Details'),
+            (f"{reverse('chapter_news')}?organization={self.organization.pk}", f"{reverse('chapter_overview')}?organization={self.organization.pk}", 'Chapter Bulletin'),
+            (reverse('member_detail', args=[self.member_profile.pk]), reverse('member_list'), 'Member Profile'),
+            (reverse('profile'), reverse('settings'), 'My Profile'),
+            (reverse('palms_report'), reverse('reports'), 'PALMS Reports'),
+        ]
+        for page_url, expected_back, current_label in checks:
+            with self.subTest(page=page_url):
+                resp = self.client.get(page_url)
+                self.assertEqual(resp.status_code, 200)
+                self.assertContains(resp, 'class="bmc-page-nav"')
+                self.assertContains(resp, f'data-safe-back="{expected_back}"')
+                self.assertContains(resp, current_label)

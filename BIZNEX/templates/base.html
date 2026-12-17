@@ -27,6 +27,11 @@
       if (root.dataset.theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches) {
         root.classList.add('theme-dark');
       }
+      try {
+        if (root.dataset.authenticated === 'true' && window.innerWidth >= 992 && window.localStorage.getItem('bmc_sidebar_collapsed') === '1') {
+          root.classList.add('sidebar-is-collapsed');
+        }
+      } catch (e) {}
     })();
   </script>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
@@ -34,7 +39,7 @@
   <link href="{% static 'css/style.css' %}" rel="stylesheet">
   <link href="{% static 'css/theme-emerald-gold.css' %}" rel="stylesheet">
   <link href="{% static 'css/premium.css' %}" rel="stylesheet">
-  <link href="{% static 'css/design-system.css' %}?v=14" rel="stylesheet">
+  <link href="{% static 'css/design-system.css' %}?v=15" rel="stylesheet">
   {% block extra_css %}{% endblock %}
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
@@ -69,6 +74,7 @@
           <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
         </div>
       {% endfor %}
+      {% include 'components/common/page_breadcrumb.html' %}
       {% block content %}{% endblock %}
     </div>
   </main>
@@ -106,7 +112,7 @@
 <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
 <script src="{% static 'js/core/modal.js' %}?v=1"></script>
 <script src="{% static 'js/core/theme.js' %}?v=1"></script>
-<script src="{% static 'js/app.js' %}?v=bmc-1"></script>
+<script src="{% static 'js/app.js' %}?v=bmc-2"></script>
 {% block scripts %}{% endblock %}
 </body>
 </html>

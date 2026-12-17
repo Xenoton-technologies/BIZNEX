@@ -1,0 +1,24 @@
+{% if bmc_nav %}
+<nav class="bmc-page-nav" aria-label="Page navigation">
+  <ol class="bmc-breadcrumb-list">
+    {% for item in bmc_nav.trail %}
+      <li>
+        {% if forloop.last or not item.url %}
+          <span class="bmc-breadcrumb-current" {% if forloop.last %}aria-current="page"{% endif %}>{{ item.label }}</span>
+        {% else %}
+          <a href="{{ item.url }}">{{ item.label }}</a>
+        {% endif %}
+        {% if not forloop.last %}
+          <i class="bi bi-chevron-right bmc-breadcrumb-sep" aria-hidden="true"></i>
+        {% endif %}
+      </li>
+    {% endfor %}
+  </ol>
+  {% if bmc_nav.back_url %}
+    <a class="bmc-back-btn" href="{{ bmc_nav.back_url }}" data-safe-back="{{ bmc_nav.back_url }}">
+      <i class="bi bi-arrow-left" aria-hidden="true"></i>
+      <span>{{ bmc_nav.back_label|default:'Back' }}</span>
+    </a>
+  {% endif %}
+</nav>
+{% endif %}

@@ -9,8 +9,73 @@ $(function () {
     }
   });
 
+  var SIDEBAR_COLLAPSE_KEY = 'bmc_sidebar_collapsed';
+
+  function applySidebarCollapsed(collapsed, persist) {
+    var isDesktop = window.innerWidth >= 992;
+    var effective = Boolean(collapsed) && isDesktop;
+    var $sidebar = $('#sidebar');
+    var $btn = $('#sidebarCollapse');
+    var $icon = $btn.find('i');
+
+    document.documentElement.classList.toggle('sidebar-is-collapsed', effective);
+    $sidebar.toggleClass('collapsed', effective);
+
+    if ($btn.length) {
+      var label = effective ? 'Expand sidebar' : 'Collapse sidebar';
+      $btn.attr({
+        'aria-label': label,
+        'aria-expanded': effective ? 'false' : 'true',
+        title: label,
+      });
+    }
+    if ($icon.length) {
+      $icon.toggleClass('bi-chevron-double-left', !effective).toggleClass('bi-chevron-double-right', effective);
+    }
+
+    if (persist) {
+      try {
+        window.localStorage.setItem(SIDEBAR_COLLAPSE_KEY, collapsed ? '1' : '0');
+      } catch (e) {}
+    }
+  }
+
+  function syncSidebarPreferenceFromStorage() {
+    var saved = false;
+    try {
+      saved = window.localStorage.getItem(SIDEBAR_COLLAPSE_KEY) === '1';
+    } catch (e) {
+      saved = document.documentElement.classList.contains('sidebar-is-collapsed');
+    }
+    applySidebarCollapsed(saved, false);
+  }
+
+  syncSidebarPreferenceFromStorage();
+
   $('#sidebarCollapse').on('click', function () {
-    $('#sidebar').toggleClass('collapsed');
+    var currentlyCollapsed = $('#sidebar').hasClass('collapsed') || document.documentElement.classList.contains('sidebar-is-collapsed');
+    applySidebarCollapsed(!currentlyCollapsed, true);
+  });
+
+  // Preserve sidebar preference across search submits, redirects, and browser back/forward bfcache
+  window.addEventListener('pageshow', syncSidebarPreferenceFromStorage);
+  window.addEventListener('resize', function () {
+    syncSidebarPreferenceFromStorage();
+  });
+
+  // Safe Back navigation: use internal same-origin non-looping referrer when practical, else parent URL
+  $(document).on('click', '[data-safe-back]', function (event) {
+    var fallbackUrl = $(this).attr('data-safe-back') || $(this).attr('href');
+    if (!document.referrer || !fallbackUrl) return;
+    try {
+      var ref = new URL(document.referrer);
+      if (ref.origin !== window.location.origin) return;
+      if (ref.pathname === window.location.pathname) return;
+      if (/^\/auth\/(login|logout|register|password)/.test(ref.pathname)) return;
+      if (/\/(create|add|edit|delete)\/?$/.test(ref.pathname)) return;
+      event.preventDefault();
+      window.location.assign(ref.href);
+    } catch (e) {}
   });
 
   if (window.BmcModal && window.BmcModal.init) {
@@ -34,7 +99,7 @@ $(function () {
     popupTriggers.forEach(function (trigger) {
       var wasExpanded = trigger.getAttribute('aria-expanded') === 'true';
       trigger.setAttribute('aria-expanded', 'false');
-      trigger.classList.remove('active');
+      trigger.classList.remove('is-popup-open');
       if (restoreFocus && wasExpanded) trigger.focus();
     });
   }
@@ -51,7 +116,7 @@ $(function () {
       popup.classList.add('show');
       popup.setAttribute('aria-hidden', 'false');
       trigger.setAttribute('aria-expanded', 'true');
-      trigger.classList.add('active');
+      trigger.classList.add('is-popup-open');
 
       var sidebar = document.getElementById('sidebar');
       var triggerRect = trigger.getBoundingClientRect();

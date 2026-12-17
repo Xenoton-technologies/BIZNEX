@@ -82,6 +82,7 @@ TEMPLATES = [
                 'django.contrib.messages.context_processors.messages',
                 'config.brand.brand_context',
                 'config.i18n.i18n_context',
+                'config.navigation.navigation_context',
             ],
         },
     },
